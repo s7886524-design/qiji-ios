@@ -4,7 +4,6 @@ import CoreLocation
 struct DeliveryArea: Codable, Equatable {
     var centerLatitude: Double?
     var centerLongitude: Double?
-    var radiusMeters: Double = 6_000
 
     var center: CLLocationCoordinate2D? {
         guard let latitude = centerLatitude,
