@@ -6,7 +6,7 @@ struct MainTabView: View {
             MapHomeView()
                 .tabItem { Label("地图", systemImage: "map") }
 
-            OrdersPlaceholderView()
+            OrdersView()
                 .tabItem { Label("订单", systemImage: "doc.text.viewfinder") }
 
             BuildingsView()
