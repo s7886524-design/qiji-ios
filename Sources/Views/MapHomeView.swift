@@ -38,7 +38,7 @@ struct MapHomeView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("等待确认配送中心")
                                     .font(.subheadline.weight(.semibold))
-                                Text("首次使用时获取 GPS 定位，或在地图上长按设置中心。当前截图位置仅作参考，不会冒充精确坐标。")
+                                Text("首次使用时获取 GPS 定位，或在地图上设置中心。你发来的截图只用于参考，不会被当作精确坐标。")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -67,14 +67,13 @@ struct QijiMapView: UIViewRepresentable {
     let center: CLLocationCoordinate2D?
 
     func makeUIView(context: Context) -> MLNMapView {
-        let mapView = MLNMapView(frame: .zero)
+        let styleURL = Bundle.main.url(forResource: "nanchang-osm-style", withExtension: "json")
+        let mapView = MLNMapView(frame: .zero, styleURL: styleURL)
         mapView.logoView.isHidden = false
         mapView.attributionButton.isHidden = false
-        mapView.setCenter(
-            center ?? CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88),
-            zoomLevel: 12,
-            animated: false
-        )
+        if let center {
+            mapView.setCenter(center, zoomLevel: 14, animated: false)
+        }
         return mapView
     }
 
