@@ -77,6 +77,30 @@ struct OrdersView: View {
                     }
                 }
 
+                Section("楼栋配送点预览") {
+                    if store.orders.isEmpty {
+                        Text("保存订单后，会按小区和楼栋合并配送点；未填写楼栋的订单会单独列出。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(buildingGroups) { group in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text(group.title).font(.subheadline.weight(.semibold))
+                                    Spacer()
+                                    Text("\(group.orders.count) 笔")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text(group.orders.map(\.orderNumber).joined(separator: "、"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 3)
+                        }
+                    }
+                }
+
                 Section("已保存订单 · \(store.orders.count)") {
                     if store.orders.isEmpty {
                         Text("还没有订单。导入截图后，核对并保存。")
