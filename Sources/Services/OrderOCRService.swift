@@ -76,6 +76,18 @@ enum OrderOCRService {
         }
     }
 
+    private static func captureFirstGroup(_ pattern: String, in text: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return "" }
+        for index in 1..<match.numberOfRanges {
+            if let range = Range(match.range(at: index), in: text) {
+                let value = String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !value.isEmpty { return value }
+            }
+        }
+        return ""
+    }
+
     private static func isLikelyAddress(_ line: String) -> Bool {
         line.range(of: #"(?:省|市|区|县|路|街|巷|小区|花园|家园|公寓|苑|号楼|栋|幢|单元|室)"#, options: .regularExpression) != nil
     }
