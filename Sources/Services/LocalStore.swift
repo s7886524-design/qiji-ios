@@ -78,6 +78,30 @@ final class LocalStore: ObservableObject {
         try? data.write(to: url, options: .atomic)
     }
 
+    func matchingBuilding(communityName: String, buildingNumber: String) -> DeliveryBuilding? {
+        let wantedBuilding = normalizeLocationText(buildingNumber)
+        guard !wantedBuilding.isEmpty else { return nil }
+        let candidates = buildings.filter { candidate in
+            normalizeLocationText(candidate.buildingNumber) == wantedBuilding
+        }
+        let wantedCommunity = normalizeLocationText(communityName)
+        if !wantedCommunity.isEmpty {
+            let exact = candidates.filter { candidate in
+                guard let community = communities.first(where: { $0.id == candidate.communityID }) else { return false }
+                return normalizeLocationText(community.name) == wantedCommunity
+            }
+            return exact.count == 1 ? exact[0] : nil
+        }
+        // If the community is missing, only link when the building number is globally unique.
+        return candidates.count == 1 ? candidates[0] : nil
+    }
+
+    private func normalizeLocationText(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .filter { !$0.isWhitespace && !"，,。.;；、".contains($0) }
+    }
+
     func communityName(for building: DeliveryBuilding) -> String {
         communities.first(where: { $0.id == building.communityID })?.name ?? "未归类小区"
     }
