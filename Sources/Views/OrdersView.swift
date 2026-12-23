@@ -114,6 +114,23 @@ struct OrdersView: View {
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
+                                if let building = store.matchingBuilding(
+                                    communityName: group.community,
+                                    buildingNumber: group.building
+                                ) {
+                                    Label(
+                                        building.latitude != nil && building.longitude != nil
+                                            ? "已关联楼栋档案 · 有坐标"
+                                            : "已关联楼栋档案 · 待采集位置",
+                                        systemImage: "building.2.crop.circle"
+                                    )
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                } else {
+                                    Label("楼栋档案未匹配 · 待确认", systemImage: "questionmark.circle")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             .padding(.vertical, 5)
                         }
