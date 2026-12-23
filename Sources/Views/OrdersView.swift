@@ -119,6 +119,11 @@ struct OrdersView: View {
                             Label(formattedDuration(route.totalDurationSeconds), systemImage: "clock")
                         }
                         .font(.subheadline.weight(.semibold))
+                        if route.legs.contains(where: { $0.coordinates.count >= 2 }) {
+                            MixedRouteMapPreview(legs: route.legs)
+                                .frame(height: 220)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                        }
                         Text("楼栋间优先骑行；同一小区内楼栋间步行。已登记车辆入口/停车点会用于骑行与步行的衔接。停靠点先按地理距离初排，各路段再按真实道路网络计算。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
