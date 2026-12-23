@@ -67,12 +67,12 @@ struct DeliveryRoutePlan {
         while !remaining.isEmpty {
             let nextIndex: Int
             if let cursor {
-                nextIndex = remaining.indices.min {
-                    CLLocation(latitude: remaining[$0].latitude, longitude: remaining[$0].longitude)
+                nextIndex = remaining.indices.min { lhsIndex, rhsIndex in
+                    let lhs = CLLocation(latitude: remaining[lhsIndex].latitude, longitude: remaining[lhsIndex].longitude)
                         .distance(from: CLLocation(latitude: cursor.latitude, longitude: cursor.longitude))
-                    <
-                    CLLocation(latitude: remaining[$1].latitude, longitude: remaining[$1].longitude)
+                    let rhs = CLLocation(latitude: remaining[rhsIndex].latitude, longitude: remaining[rhsIndex].longitude)
                         .distance(from: CLLocation(latitude: cursor.latitude, longitude: cursor.longitude))
+                    return lhs < rhs
                 } ?? remaining.startIndex
             } else {
                 nextIndex = remaining.startIndex
