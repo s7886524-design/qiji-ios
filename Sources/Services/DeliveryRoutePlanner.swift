@@ -5,6 +5,7 @@ struct PlannedDeliveryStop: Identifiable {
     let id: String
     let group: DeliveryStopGroup
     let building: DeliveryBuilding
+    let entrance: BuildingEntrance?
     let latitude: Double
     let longitude: Double
 
@@ -40,6 +41,7 @@ struct DeliveryRoutePlan {
                 id: group.id,
                 group: group,
                 building: building,
+                entrance: store.routingEntrance(for: building),
                 latitude: latitude,
                 longitude: longitude
             ))
