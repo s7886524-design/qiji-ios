@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: qiji-ios-main-build
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: macos-14
