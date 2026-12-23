@@ -54,7 +54,7 @@ enum OrderOCRService {
             }
         }
 
-        return found.enumerated().map { position, item in
+        guard !found.isEmpty else {\n            let text = lines.joined(separator: "\\n")\n            return text.isEmpty ? [] : [DeliveryOrder(orderNumber: "", rawText: text)]\n        }\n\n        return found.enumerated().map { position, item in
             let nextStart = position + 1 < found.count ? found[position + 1].lineIndex : lines.count
             let end = max(item.lineIndex + 1, nextStart)
             let segmentLines = Array(lines[item.lineIndex..<min(end, lines.count)])
