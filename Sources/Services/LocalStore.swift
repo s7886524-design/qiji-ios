@@ -50,12 +50,18 @@ final class LocalStore: ObservableObject {
     }
 
     func saveOrders(_ values: [DeliveryOrder]) {
-        var known = Set(orders.map { $0.orderNumber.uppercased() })
+        var known = Set(orders.compactMap {
+            let value = $0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+            return value.isEmpty ? nil : value.uppercased()
+        })
         for value in values {
             let key = value.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            guard !key.isEmpty, !known.contains(key) else { continue }
+            if !key.isEmpty {
+                guard !known.contains(key) else { continue }
+                known.insert(key)
+            }
+            // Keep manually reviewed records even when OCR could not read an order ID.
             orders.append(value)
-            known.insert(key)
         }
         persistOrders()
     }
