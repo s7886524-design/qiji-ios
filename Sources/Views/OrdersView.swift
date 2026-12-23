@@ -102,7 +102,7 @@ struct OrdersView: View {
                     } label: {
                         Label("从首个已定位楼栋开始", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
                     }
-                    .disabled(isBuildingRoute)
+                    .disabled(isBuildingRoute && !waitingForRouteLocation)
 
                     if isBuildingRoute {
                         HStack(spacing: 10) {
@@ -127,6 +127,9 @@ struct OrdersView: View {
                         Text("楼栋间优先骑行；同一小区内楼栋间步行。已登记车辆入口/停车点会用于骑行与步行的衔接。停靠点先按地理距离初排，各路段再按真实道路网络计算。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Text("道路路线由 OpenStreetMap 数据与 Valhalla 公共演示服务计算，公共服务可能限流。")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
 
                         ForEach(route.stopPlan.orderedStops.indices, id: \.self) { index in
                             let stop = route.stopPlan.orderedStops[index]
