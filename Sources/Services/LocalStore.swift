@@ -5,6 +5,7 @@ final class LocalStore: ObservableObject {
     @Published private(set) var communities: [ResidentialCommunity] = []
     @Published private(set) var buildings: [DeliveryBuilding] = []
     @Published private(set) var entrances: [BuildingEntrance] = []
+    @Published private(set) var orders: [DeliveryOrder] = []
 
     private let fileURL: URL
 
@@ -12,6 +13,7 @@ final class LocalStore: ObservableObject {
         let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         fileURL = directory.appendingPathComponent("qiji-data.json")
         load()
+        loadOrders()
     }
 
     func addCommunity(name: String, notes: String = "") {
@@ -45,6 +47,29 @@ final class LocalStore: ObservableObject {
             notes: notes
         ))
         save()
+    }
+
+    func saveOrders(_ values: [DeliveryOrder]) {
+        var known = Set(orders.map { $0.orderNumber.uppercased() })
+        for value in values {
+            let key = value.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            guard !key.isEmpty, !known.contains(key) else { continue }
+            orders.append(value)
+            known.insert(key)
+        }
+        persistOrders()
+    }
+
+    private func loadOrders() {
+        let url = fileURL.deletingLastPathComponent().appendingPathComponent("qiji-orders.json")
+        guard let data = try? Data(contentsOf: url), let values = try? JSONDecoder().decode([DeliveryOrder].self, from: data) else { return }
+        orders = values
+    }
+
+    private func persistOrders() {
+        let url = fileURL.deletingLastPathComponent().appendingPathComponent("qiji-orders.json")
+        guard let data = try? JSONEncoder().encode(orders) else { return }
+        try? data.write(to: url, options: .atomic)
     }
 
     func communityName(for building: DeliveryBuilding) -> String {
