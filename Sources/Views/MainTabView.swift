@@ -21,7 +21,7 @@ struct MainTabView: View {
 
 struct OrdersPlaceholderView: View {
     var body: some View {
-        EmptyModuleView(title: "订单", subtitle: "截图批量导入与离线 OCR 正在开发。", symbol: "doc.text.viewfinder")
+        EmptyModuleView(title: "订单", subtitle: "单张截图导入与本地 OCR。", symbol: "doc.text.viewfinder")
     }
 }
 
