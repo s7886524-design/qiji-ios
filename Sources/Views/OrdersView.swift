@@ -111,6 +111,37 @@ struct OrdersView: View {
         }
     }
 
+
+    private struct BuildingOrderGroup: Identifiable {
+        let id: String
+        let title: String
+        let orders: [DeliveryOrder]
+    }
+
+    private var buildingGroups: [BuildingOrderGroup] {
+        var grouped: [String: [DeliveryOrder]] = [:]
+        var titles: [String: String] = [:]
+        for order in store.orders {
+            let community = order.community.trimmingCharacters(in: .whitespacesAndNewlines)
+            let building = order.building.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key: String
+            let title: String
+            if !building.isEmpty {
+                key = community + "|" + building
+                title = [community, building].filter { !$0.isEmpty }.joined(separator: " · ")
+            } else {
+                key = "unassigned|" + order.id.uuidString
+                title = "待补充楼栋 · \(order.orderNumber)"
+            }
+            grouped[key, default: []].append(order)
+            titles[key] = title
+        }
+        return grouped.keys.sorted().compactMap { key in
+            guard let orders = grouped[key], let title = titles[key] else { return nil }
+            return BuildingOrderGroup(id: key, title: title, orders: orders)
+        }
+    }
+
     @MainActor
     private func importScreenshot(_ item: PhotosPickerItem) async {
         isRecognizing = true
