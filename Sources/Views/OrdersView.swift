@@ -44,6 +44,10 @@ struct OrdersView: View {
                                 TextField("订单号（必填）", text: $order.orderNumber)
                                     .font(.headline)
                                     .textInputAutocapitalization(.characters)
+                                HStack {
+                                    TextField("收货人", text: $order.recipient)
+                                    TextField("联系电话", text: $order.phone)
+                                }
                                 TextField("收货地址", text: $order.address)
                                 HStack {
                                     TextField("小区", text: $order.community)
