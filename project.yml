@@ -16,16 +16,18 @@ targets:
       - path: Sources
       - path: Resources
         buildPhase: resources
+    info:
+      properties:
+        CFBundleDisplayName: 骑迹
+        NSLocationWhenInUseUsageDescription: 骑迹需要定位以显示当前位置、采集楼栋入口并辅助配送。
+        NSLocationAlwaysAndWhenInUseUsageDescription: 你主动开始跑单后，骑迹需要在后台记录配送轨迹。
+        UIBackgroundModes:
+          - location
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.s7886524design.qiji
         PRODUCT_NAME: Qiji
         SWIFT_VERSION: "5.0"
-        INFOPLIST_KEY_CFBundleDisplayName: 骑迹
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: 骑迹需要定位以显示当前位置、记录配送轨迹并建立楼栋入口位置。
-        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: 开始跑单后，骑迹需要在后台记录配送轨迹并辅助识别到访地点。
-        INFOPLIST_KEY_UIBackgroundModes:
-          - location
         TARGETED_DEVICE_FAMILY: "1"
     dependencies:
       - package: MapLibre
