@@ -1,21 +1,53 @@
 import SwiftUI
 
 struct MainTabView: View {
+    @State private var selectedTab = 0
+
     var body: some View {
-        TabView {
-            MapHomeView()
-                .tabItem { Label("地图", systemImage: "map") }
-
-            OrdersView()
-                .tabItem { Label("订单", systemImage: "doc.text.viewfinder") }
-
-            BuildingsView()
-                .tabItem { Label("楼栋", systemImage: "building.2") }
-
-            RunView()
-                .tabItem { Label("跑单", systemImage: "figure.outdoor.cycle") }
+        Group {
+            switch selectedTab {
+            case 0: MapHomeView()
+            case 1: OrdersView()
+            case 2: BuildingsView()
+            default: RunView()
+            }
         }
-        .tint(.white)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 0) {
+                tabButton(index: 0, title: "地图", symbol: "map.fill")
+                tabButton(index: 1, title: "订单", symbol: "doc.text.viewfinder")
+                tabButton(index: 2, title: "楼栋", symbol: "building.2.fill")
+                tabButton(index: 3, title: "跑单", symbol: "bicycle")
+            }
+            .padding(.top, 9)
+            .padding(.bottom, 4)
+            .background(.white.shadow(color: .black.opacity(0.08), radius: 12, y: -3))
+            .overlay(alignment: .top) {
+                Rectangle().fill(Color(red: 0.92, green: 0.92, blue: 0.92)).frame(height: 0.5)
+            }
+        }
+        .tint(Color(red: 0.86, green: 0.12, blue: 0.16))
+        .background(Color(red: 0.96, green: 0.96, blue: 0.96))
+    }
+
+    private func tabButton(index: Int, title: String, symbol: String) -> some View {
+        Button {
+            selectedTab = index
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 21, weight: selectedTab == index ? .semibold : .regular))
+                    .frame(height: 23)
+                Text(title)
+                    .font(.system(size: 10, weight: selectedTab == index ? .semibold : .medium))
+            }
+            .foregroundStyle(selectedTab == index
+                ? Color(red: 0.86, green: 0.12, blue: 0.16)
+                : Color(red: 0.43, green: 0.45, blue: 0.48))
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -44,7 +76,7 @@ struct EmptyModuleView: View {
                     .padding(.horizontal, 32)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(uiColor: .systemBackground))
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle(title)
         }
     }
