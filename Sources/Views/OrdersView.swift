@@ -1,4 +1,4 @@
-import SwiftUI
+import SwiftUI\nimport CoreLocation
 import PhotosUI
 
 struct OrdersView: View {
