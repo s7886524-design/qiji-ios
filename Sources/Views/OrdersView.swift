@@ -91,7 +91,8 @@ struct OrdersView: View {
                              : "未取得当前位置，先按楼栋名称确定首站，再按直线距离排序。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        ForEach(Array(routePlan.orderedStops.enumerated()), id: \.element.id) { index, stop in
+                        ForEach(routePlan.orderedStops.indices, id: \.self) { index in
+                            let stop = routePlan.orderedStops[index]
                             HStack(spacing: 10) {
                                 Text("\(index + 1)")
                                     .font(.caption.weight(.bold))
