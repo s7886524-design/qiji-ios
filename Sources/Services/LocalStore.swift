@@ -36,6 +36,14 @@ final class LocalStore: ObservableObject {
         save()
     }
 
+    func updateBuildingCoordinate(buildingID: UUID, latitude: Double, longitude: Double) {
+        guard let index = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        buildings[index].latitude = latitude
+        buildings[index].longitude = longitude
+        buildings[index].verification = .userCorrected
+        save()
+    }
+
     func addEntrance(buildingID: UUID, name: String, kind: BuildingEntrance.Kind, coordinate: (Double, Double), notes: String = "") {
         guard buildings.contains(where: { $0.id == buildingID }) else { return }
         entrances.append(BuildingEntrance(
