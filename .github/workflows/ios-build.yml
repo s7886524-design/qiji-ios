@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: qiji-ios-main-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-15-intel
@@ -23,9 +27,13 @@ jobs:
 
       - name: Install XcodeGen
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
-          fi
+          XCODEGEN_VERSION="2.49.1"
+          curl -fsSL --retry 3 "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip" -o /tmp/xcodegen.zip
+          mkdir -p /tmp/xcodegen-unpack
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-unpack
+          sudo install /tmp/xcodegen-unpack/xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+          sudo mkdir -p /usr/local/share/xcodegen
+          sudo cp -R /tmp/xcodegen-unpack/xcodegen/SettingPresets /usr/local/share/xcodegen/
           xcodegen --version
 
       - name: Generate Xcode project
