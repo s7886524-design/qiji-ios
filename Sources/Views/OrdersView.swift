@@ -96,6 +96,7 @@ struct OrdersView: View {
                     .disabled(isBuildingRoute)
 
                     Button {
+                        waitingForRouteLocation = false
                         store.refresh()
                         Task { await buildMixedRoute(start: nil) }
                     } label: {
@@ -118,7 +119,7 @@ struct OrdersView: View {
                             Label(formattedDuration(route.totalDurationSeconds), systemImage: "clock")
                         }
                         .font(.subheadline.weight(.semibold))
-                        Text("楼栋间优先骑行；同一小区内楼栋间步行。已登记车辆入口/停车点会用于骑行与步行的衔接。")
+                        Text("楼栋间优先骑行；同一小区内楼栋间步行。已登记车辆入口/停车点会用于骑行与步行的衔接。停靠点先按地理距离初排，各路段再按真实道路网络计算。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -173,7 +174,7 @@ struct OrdersView: View {
                     }
 
                     if !buildingGroups.isEmpty && mixedRoutePlan == nil && !isBuildingRoute {
-                        Text("路线使用真实道路网络计算。楼栋间按骑行模式，小区内部按步行模式；未采集坐标的楼栋不会被虚构路线。")
+                        Text("楼栋间按骑行模式，小区内部按步行模式；路段使用真实道路网络。未采集坐标的楼栋不会被虚构路线。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
