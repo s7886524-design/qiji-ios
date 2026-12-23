@@ -32,6 +32,8 @@ struct RunView: View {
             }
             .padding(.top, 48)
             .navigationTitle("跑单记录")
+            .navigationBarTitleDisplayMode(.inline)
+            .background(Color(red: 0.96, green: 0.96, blue: 0.96))
         }
     }
 }
