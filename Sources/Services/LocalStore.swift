@@ -110,6 +110,11 @@ final class LocalStore: ObservableObject {
             .filter { !$0.isWhitespace && !"，,。.;；、".contains($0) }
     }
 
+    func refresh() {
+        load()
+        loadOrders()
+    }
+
     func communityName(for building: DeliveryBuilding) -> String {
         communities.first(where: { $0.id == building.communityID })?.name ?? "未归类小区"
     }
