@@ -71,9 +71,12 @@ struct QijiMapView: UIViewRepresentable {
         let mapView = MLNMapView(frame: .zero, styleURL: styleURL)
         mapView.logoView.isHidden = false
         mapView.attributionButton.isHidden = false
-        if let center {
-            mapView.setCenter(center, zoomLevel: 14, animated: false)
-        }
+        // City-level fallback is only an initial viewport, never the user's delivery-center coordinate.
+        mapView.setCenter(
+            center ?? CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88),
+            zoomLevel: center == nil ? 11 : 14,
+            animated: false
+        )
         return mapView
     }
 
