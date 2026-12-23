@@ -10,6 +10,10 @@ struct OrdersView: View {
     @State private var isRecognizing = false
     @State private var errorMessage: String?
     @State private var showSaved = false
+    @State private var mixedRoutePlan: MixedModeRoutePlan?
+    @State private var isBuildingRoute = false
+    @State private var waitingForRouteLocation = false
+    private let routingService = MixedModeRoutingService()
 
     var body: some View {
         NavigationStack {
@@ -79,21 +83,47 @@ struct OrdersView: View {
                     }
                 }
 
-                Section("楼栋路线排序") {
+                Section("骑行 + 步行混合导航") {
                     Button {
                         store.refresh()
+                        mixedRoutePlan = nil
+                        isBuildingRoute = true
+                        waitingForRouteLocation = true
                         locationService.locateNow()
                     } label: {
-                        Label("获取当前位置并排序", systemImage: "location.circle.fill")
+                        Label("从当前位置生成混合路线", systemImage: "location.circle.fill")
                     }
-                    if !routePlan.orderedStops.isEmpty {
-                        Text(routePlan.usedCurrentLocation
-                             ? "从当前位置出发，按楼栋坐标的直线距离逐站排序。"
-                             : "未取得当前位置，先按楼栋名称确定首站，再按直线距离排序。")
+                    .disabled(isBuildingRoute)
+
+                    Button {
+                        store.refresh()
+                        Task { await buildMixedRoute(start: nil) }
+                    } label: {
+                        Label("从首个已定位楼栋开始", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                    }
+                    .disabled(isBuildingRoute)
+
+                    if isBuildingRoute {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("正在计算骑行与步行道路路线…")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if let route = mixedRoutePlan {
+                        HStack(spacing: 14) {
+                            Label(formattedDistance(route.totalDistanceMeters), systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                            Label(formattedDuration(route.totalDurationSeconds), systemImage: "clock")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        Text("楼栋间优先骑行；同一小区内楼栋间步行。已登记车辆入口/停车点会用于骑行与步行的衔接。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        ForEach(routePlan.orderedStops.indices, id: \.self) { index in
-                            let stop = routePlan.orderedStops[index]
+
+                        ForEach(route.stopPlan.orderedStops.indices, id: \.self) { index in
+                            let stop = route.stopPlan.orderedStops[index]
                             HStack(spacing: 10) {
                                 Text("\(index + 1)")
                                     .font(.caption.weight(.bold))
@@ -107,24 +137,52 @@ struct OrdersView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(stop.building.verification == .verified ? "已核实" : "待复核")
+                                Text(stop.entrance?.name ?? "默认楼栋点")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        Text("楼栋间直线距离约 \(formattedDistance(routePlan.totalStraightLineMeters))。这不是道路导航距离，未接入道路可通行性前请以实际路况为准。")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("先为楼栋档案采集坐标，才能生成路线顺序。未定位的楼栋不会被虚构坐标。")
+
+                        Divider()
+                        Text("分段导航")
+                            .font(.subheadline.weight(.semibold))
+                        ForEach(route.legs) { leg in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: leg.mode.symbol)
+                                        .font(.headline)
+                                        .frame(width: 24)
+                                    Text(leg.mode.title)
+                                        .font(.subheadline.weight(.semibold))
+                                    Text("\(formattedDistance(leg.distanceMeters)) · \(formattedDuration(leg.durationSeconds))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                }
+                                Text("\(leg.fromTitle) → \(leg.toTitle)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                ForEach(Array(leg.instructions.prefix(4).enumerated()), id: \.offset) { _, instruction in
+                                    Text(instruction)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 5)
+                        }
+                    }
+
+                    if !buildingGroups.isEmpty && mixedRoutePlan == nil && !isBuildingRoute {
+                        Text("路线使用真实道路网络计算。楼栋间按骑行模式，小区内部按步行模式；未采集坐标的楼栋不会被虚构路线。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    if !routePlan.unlocatedGroups.isEmpty {
+
+                    if !routeUnlocatedGroups.isEmpty {
                         Divider()
-                        Text("待定位 · \(routePlan.unlocatedGroups.count) 处")
+                        Text("待定位 · \(routeUnlocatedGroups.count) 处")
                             .font(.caption.weight(.semibold))
-                        ForEach(routePlan.unlocatedGroups) { group in
+                        ForEach(routeUnlocatedGroups) { group in
                             Label(group.title, systemImage: "mappin.slash.circle")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -209,6 +267,22 @@ struct OrdersView: View {
                 }
             }
             .navigationTitle("订单")
+            .onChange(of: locationService.locationUpdateID) { _ in
+                guard waitingForRouteLocation else { return }
+                waitingForRouteLocation = false
+                let start: CLLocationCoordinate2D?
+                if let latitude = locationService.latitude, let longitude = locationService.longitude {
+                    start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+                } else {
+                    start = nil
+                }
+                Task { await buildMixedRoute(start: start) }
+            }
+            .onChange(of: locationService.authorizationDenied) { denied in
+                guard denied && waitingForRouteLocation else { return }
+                waitingForRouteLocation = false
+                Task { await buildMixedRoute(start: nil) }
+            }
             .onChange(of: selectedImage) { item in
                 guard let item else { return }
                 Task { await importScreenshot(item) }
@@ -231,19 +305,41 @@ struct OrdersView: View {
         DeliveryStopGroup.make(from: store.orders)
     }
 
-    private var routePlan: DeliveryRoutePlan {
+    private var routeUnlocatedGroups: [DeliveryStopGroup] {
         let start: CLLocationCoordinate2D?
         if let latitude = locationService.latitude, let longitude = locationService.longitude {
             start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         } else {
             start = nil
         }
-        return DeliveryRoutePlan.build(groups: buildingGroups, store: store, start: start)
+        return DeliveryRoutePlan.build(groups: buildingGroups, store: store, start: start).unlocatedGroups
     }
 
     private func formattedDistance(_ meters: Double) -> String {
         if meters >= 1000 { return String(format: "%.1f 公里", meters / 1000) }
         return "\(Int(meters.rounded())) 米"
+    }
+
+    private func formattedDuration(_ seconds: Double) -> String {
+        let minutes = max(1, Int((seconds / 60).rounded()))
+        if minutes >= 60 { return "\(minutes / 60) 小时 \(minutes % 60) 分" }
+        return "\(minutes) 分钟"
+    }
+
+    @MainActor
+    private func buildMixedRoute(start: CLLocationCoordinate2D?) async {
+        isBuildingRoute = true
+        defer { isBuildingRoute = false }
+        let stopPlan = DeliveryRoutePlan.build(groups: buildingGroups, store: store, start: start)
+        guard !stopPlan.orderedStops.isEmpty else {
+            errorMessage = "没有可用于规划的楼栋坐标。请先在楼栋档案中采集位置。"
+            return
+        }
+        do {
+            mixedRoutePlan = try await routingService.build(stopPlan: stopPlan, start: start)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     @MainActor
