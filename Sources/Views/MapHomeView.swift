@@ -4,6 +4,8 @@ import MapLibre
 
 struct MapHomeView: View {
     @State private var area = DeliveryArea()
+    @StateObject private var locationService = LocationService()
+    @State private var showLocationDenied = false
     @State private var showCenterNotice = true
 
     var body: some View {
@@ -22,7 +24,16 @@ struct MapHomeView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Label("半径 6 km", systemImage: "scope")
+                        Button {
+                            locationService.locateNow()
+                        } label: {
+                            Label("定位", systemImage: "location.fill")
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 9)
+                                .background(.ultraThinMaterial, in: Capsule())
+                        }
+                        Label("6 km", systemImage: "scope")
                             .font(.subheadline.weight(.medium))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 9)
@@ -59,6 +70,18 @@ struct MapHomeView: View {
                 .padding(.top, 8)
             }
             .navigationBarHidden(true)
+            .onChange(of: locationService.latitude) { latitude in
+                guard let latitude, let longitude = locationService.longitude else { return }
+                area.setCenter(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+            }
+            .onChange(of: locationService.authorizationDenied) { denied in
+                showLocationDenied = denied
+            }
+            .alert("无法获取定位", isPresented: $showLocationDenied) {
+                Button("知道了", role: .cancel) {}
+            } message: {
+                Text("请在 iPhone 设置中允许骑迹使用位置。")
+            }
         }
     }
 }
