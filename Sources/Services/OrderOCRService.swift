@@ -22,26 +22,34 @@ enum OrderOCRService {
                 }
             }
         }
+
         let lines = observations.compactMap { $0.topCandidates(1).first?.string }
         return parse(lines: lines)
     }
 
     private static func parse(lines: [String]) -> [DeliveryOrder] {
-        let fullText = lines.joined(separator: "\n")
-        let pattern = #"(?i)(?<![A-Z0-9])[A-Z][A-Z0-9-]{5,}(?![A-Z0-9])"#
+        // 订单号长度不固定，也不限定 S 前缀；只把包含字母和数字的独立编号候选提出来。
+        let pattern = #"(?i)(?<![A-Z0-9])[A-Z][A-Z0-9-]*(?![A-Z0-9])"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        let nsText = fullText as NSString
-        let matches = regex.matches(in: fullText, range: NSRange(location: 0, length: nsText.length))
-        var identifiers: [String] = []
-        for match in matches {
-            let value = nsText.substring(with: match.range).trimmingCharacters(in: .punctuationCharacters)
-            if !value.isEmpty && !identifiers.contains(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) {
-                identifiers.append(value)
+
+        var found: [(number: String, lineIndex: Int)] = []
+        for (index, line) in lines.enumerated() {
+            let nsLine = line as NSString
+            let matches = regex.matches(in: line, range: NSRange(location: 0, length: nsLine.length))
+            for match in matches {
+                let candidate = nsLine.substring(with: match.range).trimmingCharacters(in: .punctuationCharacters)
+                guard candidate.rangeOfCharacter(from: .letters) != nil,
+                      candidate.rangeOfCharacter(from: .decimalDigits) != nil,
+                      !found.contains(where: { $0.number.caseInsensitiveCompare(candidate) == .orderedSame }) else { continue }
+                found.append((candidate, index))
             }
         }
-        return identifiers.map { number in
-            let related = lines.filter { $0.localizedCaseInsensitiveContains(number) }
-            return DeliveryOrder(orderNumber: number, rawText: related.isEmpty ? fullText : related.joined(separator: " "))
+
+        return found.enumerated().map { position, item in
+            let nextStart = position + 1 < found.count ? found[position + 1].lineIndex : lines.count
+            let end = max(item.lineIndex + 1, nextStart)
+            let segment = Array(lines[item.lineIndex..<min(end, lines.count)]).joined(separator: "\n")
+            return DeliveryOrder(orderNumber: item.number, rawText: segment)
         }
     }
 }
