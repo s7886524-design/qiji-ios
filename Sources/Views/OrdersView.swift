@@ -73,30 +73,49 @@ struct OrdersView: View {
                             Label("确认保存订单", systemImage: "checkmark.circle.fill")
                                 .frame(maxWidth: .infinity)
                         }
-                        .disabled(!drafts.contains(where: { !$0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
+                        .disabled(!drafts.contains(where: { !$0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
                     }
                 }
 
-                Section("楼栋配送点预览") {
+                Section("楼栋配送点预览 · \(buildingGroups.count) 处") {
                     if store.orders.isEmpty {
-                        Text("保存订单后，会按小区和楼栋合并配送点；未填写楼栋的订单会单独列出。")
+                        Text("保存订单后，系统会按小区和楼栋合并停靠点；信息不足的订单会独立保留，避免把不同小区的同号楼栋误合并。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(buildingGroups) { group in
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(alignment: .firstTextBaseline) {
                                     Text(group.title).font(.subheadline.weight(.semibold))
                                     Spacer()
-                                    Text("\(group.orders.count) 笔")
+                                    Text("\(group.orders.count) 笔订单")
                                         .font(.caption.weight(.medium))
                                         .foregroundStyle(.secondary)
                                 }
-                                Text(group.orders.map(\.orderNumber).joined(separator: "、"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                ForEach(group.orders) { order in
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Circle()
+                                            .fill(.secondary.opacity(0.65))
+                                            .frame(width: 5, height: 5)
+                                            .padding(.top, 5)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(order.orderNumber.isEmpty ? "单号待补" : order.orderNumber)
+                                                .font(.caption.weight(.medium))
+                                            Text([order.room, order.recipient, order.notes]
+                                                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                                                .joined(separator: " · "))
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                                if group.orders.count > 1 {
+                                    Text("同一楼栋合并为一个停靠点，订单信息分别保留")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 5)
                         }
                     }
                 }
@@ -136,34 +155,8 @@ struct OrdersView: View {
     }
 
 
-    private struct BuildingOrderGroup: Identifiable {
-        let id: String
-        let title: String
-        let orders: [DeliveryOrder]
-    }
-
-    private var buildingGroups: [BuildingOrderGroup] {
-        var grouped: [String: [DeliveryOrder]] = [:]
-        var titles: [String: String] = [:]
-        for order in store.orders {
-            let community = order.community.trimmingCharacters(in: .whitespacesAndNewlines)
-            let building = order.building.trimmingCharacters(in: .whitespacesAndNewlines)
-            let key: String
-            let title: String
-            if !building.isEmpty {
-                key = community + "|" + building
-                title = [community, building].filter { !$0.isEmpty }.joined(separator: " · ")
-            } else {
-                key = "unassigned|" + order.id.uuidString
-                title = "待补充楼栋 · \(order.orderNumber)"
-            }
-            grouped[key, default: []].append(order)
-            titles[key] = title
-        }
-        return grouped.keys.sorted().compactMap { key in
-            guard let orders = grouped[key], let title = titles[key] else { return nil }
-            return BuildingOrderGroup(id: key, title: title, orders: orders)
-        }
+    private var buildingGroups: [DeliveryStopGroup] {
+        DeliveryStopGroup.make(from: store.orders)
     }
 
     @MainActor
