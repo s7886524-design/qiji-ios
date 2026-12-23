@@ -41,7 +41,7 @@ struct OrdersView: View {
                             .foregroundStyle(.secondary)
                         ForEach($drafts) { $order in
                             VStack(alignment: .leading, spacing: 10) {
-                                TextField("订单号（必填）", text: $order.orderNumber)
+                                TextField("订单号（可手动补充）", text: $order.orderNumber)
                                     .font(.headline)
                                     .textInputAutocapitalization(.characters)
                                 HStack {
@@ -186,7 +186,7 @@ struct OrdersView: View {
             }
             let result = try await OrderOCRService.recognize(in: data)
             guard !result.isEmpty else {
-                errorMessage = "没有识别到明确的订单编号。请确认截图完整清晰，或稍后手动录入订单。"
+                errorMessage = "没有识别到可用文字。请确认截图完整清晰，或手动填写订单信息。"
                 return
             }
             drafts = result
