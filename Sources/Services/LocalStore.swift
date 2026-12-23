@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 import Combine
 
 final class LocalStore: ObservableObject {
@@ -84,6 +85,22 @@ final class LocalStore: ObservableObject {
         let url = fileURL.deletingLastPathComponent().appendingPathComponent("qiji-orders.json")
         guard let data = try? JSONEncoder().encode(orders) else { return }
         try? data.write(to: url, options: .atomic)
+    }
+
+    func routingEntrance(for building: DeliveryBuilding) -> BuildingEntrance? {
+        let candidates = entrances.filter {
+            $0.buildingID == building.id &&
+            ($0.kind == .vehicle || $0.kind == .parking || $0.kind == .undergroundGarage)
+        }
+        guard !candidates.isEmpty else { return nil }
+        guard let latitude = building.latitude, let longitude = building.longitude else {
+            return candidates.first
+        }
+        let buildingLocation = CLLocation(latitude: latitude, longitude: longitude)
+        return candidates.min {
+            buildingLocation.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude)) <
+            buildingLocation.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude))
+        }
     }
 
     func matchingBuilding(communityName: String, buildingNumber: String) -> DeliveryBuilding? {
