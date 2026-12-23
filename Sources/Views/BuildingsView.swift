@@ -75,7 +75,11 @@ struct BuildingsView: View {
                     .disabled(store.communities.isEmpty)
                 }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color(red: 0.96, green: 0.96, blue: 0.96))
             .navigationTitle("楼栋档案")
+            .navigationBarTitleDisplayMode(.inline)
             .onChange(of: locationService.locationUpdateID) { _ in
                 guard let buildingID = pendingBuildingID,
                       let latitude = locationService.latitude,
