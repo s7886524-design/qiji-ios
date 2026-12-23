@@ -1,0 +1,32 @@
+name: Qiji
+options:
+  bundleIdPrefix: com.s7886524design
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    from: 6.0.0
+targets:
+  Qiji:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.s7886524design.qiji
+        PRODUCT_NAME: Qiji
+        SWIFT_VERSION: "5.0"
+        INFOPLIST_KEY_CFBundleDisplayName: 骑迹
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: 骑迹需要定位以显示当前位置、记录配送轨迹并建立楼栋入口位置。
+        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: 开始跑单后，骑迹需要在后台记录配送轨迹并辅助识别到访地点。
+        INFOPLIST_KEY_UIBackgroundModes:
+          - location
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - package: MapLibre
+        product: MapLibre
