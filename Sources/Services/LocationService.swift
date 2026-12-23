@@ -45,6 +45,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
               location.horizontalAccuracy <= 80 else { return }
         latitude = location.coordinate.latitude
         longitude = location.coordinate.longitude
+        locationUpdateID = UUID()
         authorizationDenied = false
     }
 
