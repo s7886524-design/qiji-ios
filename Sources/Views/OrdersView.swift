@@ -1,8 +1,10 @@
-import SwiftUI\nimport CoreLocation
+import SwiftUI
+import CoreLocation
 import PhotosUI
 
 struct OrdersView: View {
-    @StateObject private var store = LocalStore()\n    @StateObject private var locationService = LocationService()
+    @StateObject private var store = LocalStore()
+    @StateObject private var locationService = LocationService()
     @State private var selectedImage: PhotosPickerItem?
     @State private var drafts: [DeliveryOrder] = []
     @State private var isRecognizing = false
