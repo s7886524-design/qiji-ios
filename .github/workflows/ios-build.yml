@@ -29,7 +29,8 @@ jobs:
           unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-unpack
           sudo install /tmp/xcodegen-unpack/xcodegen/bin/xcodegen /usr/local/bin/xcodegen
           sudo mkdir -p /usr/local/share/xcodegen
-          sudo cp -R /tmp/xcodegen-unpack/xcodegen/SettingPresets /usr/local/share/xcodegen/
+          git clone --depth 1 --branch "$XCODEGEN_VERSION" https://github.com/yonaskolb/XcodeGen.git /tmp/xcodegen-source
+          sudo cp -R /tmp/xcodegen-source/SettingPresets /usr/local/share/xcodegen/SettingPresets
           xcodegen --version
 
       - name: Generate Xcode project
