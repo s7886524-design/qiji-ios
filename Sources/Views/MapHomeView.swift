@@ -19,7 +19,7 @@ struct MapHomeView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("配送工作台")
                                 .font(.headline)
-                            Text("南昌 · 西湖区优先")
+                            Text("南昌 · 西湖区配送地图")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -33,11 +33,6 @@ struct MapHomeView: View {
                                 .padding(.vertical, 9)
                                 .background(.ultraThinMaterial, in: Capsule())
                         }
-                        Label("6 km", systemImage: "scope")
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(.ultraThinMaterial, in: Capsule())
                     }
                     .padding(14)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
