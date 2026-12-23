@@ -55,4 +55,8 @@ struct BuildingEntrance: Identifiable, Codable, Equatable {
     var latitude: Double
     var longitude: Double
     var notes: String = ""
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
 }
