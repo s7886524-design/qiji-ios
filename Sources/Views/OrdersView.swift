@@ -22,8 +22,10 @@ struct OrdersView: View {
                     PhotosPicker(selection: $selectedImage, matching: .images, photoLibrary: .shared()) {
                         Label("选择一张配送截图", systemImage: "photo.on.rectangle.angled")
                             .font(.headline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 8)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, 13)
+                            .background(Color(red: 0.86, green: 0.12, blue: 0.16), in: RoundedRectangle(cornerRadius: 10))
                     }
                     .disabled(isRecognizing)
                     Text("只选择一张截图。识别在 iPhone 本地完成，不会上传图片。")
@@ -275,7 +277,11 @@ struct OrdersView: View {
                     }
                 }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color(red: 0.96, green: 0.96, blue: 0.96))
             .navigationTitle("订单")
+            .navigationBarTitleDisplayMode(.inline)
             .onChange(of: locationService.locationUpdateID) { _ in
                 guard waitingForRouteLocation else { return }
                 waitingForRouteLocation = false
