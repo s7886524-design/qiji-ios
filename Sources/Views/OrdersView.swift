@@ -81,6 +81,7 @@ struct OrdersView: View {
 
                 Section("楼栋路线排序") {
                     Button {
+                        store.refresh()
                         locationService.locateNow()
                     } label: {
                         Label("获取当前位置并排序", systemImage: "location.circle.fill")
