@@ -2,7 +2,7 @@ import SwiftUI
 import PhotosUI
 
 struct OrdersView: View {
-    @StateObject private var store = LocalStore()
+    @StateObject private var store = LocalStore()\n    @StateObject private var locationService = LocationService()
     @State private var selectedImage: PhotosPickerItem?
     @State private var drafts: [DeliveryOrder] = []
     @State private var isRecognizing = false
@@ -74,6 +74,57 @@ struct OrdersView: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .disabled(!drafts.contains(where: { !$0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
+                    }
+                }
+
+                Section("楼栋路线排序") {
+                    Button {
+                        locationService.locateNow()
+                    } label: {
+                        Label("获取当前位置并排序", systemImage: "location.circle.fill")
+                    }
+                    if !routePlan.orderedStops.isEmpty {
+                        Text(routePlan.usedCurrentLocation
+                             ? "从当前位置出发，按楼栋坐标的直线距离逐站排序。"
+                             : "未取得当前位置，先按楼栋名称确定首站，再按直线距离排序。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        ForEach(Array(routePlan.orderedStops.enumerated()), id: \.element.id) { index, stop in
+                            HStack(spacing: 10) {
+                                Text("\(index + 1)")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 24, height: 24)
+                                    .background(Color.accentColor, in: Circle())
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(stop.group.title).font(.subheadline.weight(.semibold))
+                                    Text("\(stop.group.orders.count) 笔订单")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(stop.building.verification == .verified ? "已核实" : "待复核")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Text("楼栋间直线距离约 \(formattedDistance(routePlan.totalStraightLineMeters))。这不是道路导航距离，未接入道路可通行性前请以实际路况为准。")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("先为楼栋档案采集坐标，才能生成路线顺序。未定位的楼栋不会被虚构坐标。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !routePlan.unlocatedGroups.isEmpty {
+                        Divider()
+                        Text("待定位 · \(routePlan.unlocatedGroups.count) 处")
+                            .font(.caption.weight(.semibold))
+                        ForEach(routePlan.unlocatedGroups) { group in
+                            Label(group.title, systemImage: "mappin.slash.circle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
 
@@ -174,6 +225,21 @@ struct OrdersView: View {
 
     private var buildingGroups: [DeliveryStopGroup] {
         DeliveryStopGroup.make(from: store.orders)
+    }
+
+    private var routePlan: DeliveryRoutePlan {
+        let start: CLLocationCoordinate2D?
+        if let latitude = locationService.latitude, let longitude = locationService.longitude {
+            start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        } else {
+            start = nil
+        }
+        return DeliveryRoutePlan.build(groups: buildingGroups, store: store, start: start)
+    }
+
+    private func formattedDistance(_ meters: Double) -> String {
+        if meters >= 1000 { return String(format: "%.1f 公里", meters / 1000) }
+        return "\(Int(meters.rounded())) 米"
     }
 
     @MainActor
