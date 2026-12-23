@@ -24,7 +24,6 @@ enum OrderOCRService {
             }
         }
 
-        // Vision 返回的是带坐标的文本块，先按屏幕阅读顺序排列，再进行订单分段。
         let lines = observations
             .sorted {
                 if abs($0.boundingBox.midY - $1.boundingBox.midY) > 0.012 {
@@ -54,19 +53,24 @@ enum OrderOCRService {
             }
         }
 
-        guard !found.isEmpty else {\n            let text = lines.joined(separator: "\\n")\n            return text.isEmpty ? [] : [DeliveryOrder(orderNumber: "", rawText: text)]\n        }\n\n        return found.enumerated().map { position, item in
+        guard !found.isEmpty else {
+            let text = lines.joined(separator: "\n")
+            return text.isEmpty ? [] : [DeliveryOrder(orderNumber: "", rawText: text)]
+        }
+
+        return found.enumerated().map { position, item in
             let nextStart = position + 1 < found.count ? found[position + 1].lineIndex : lines.count
             let end = max(item.lineIndex + 1, nextStart)
             let segmentLines = Array(lines[item.lineIndex..<min(end, lines.count)])
             let rawText = segmentLines.joined(separator: "\n")
-            let addressLine = segmentLines.first(where: isLikelyAddress) ?? ""
-            let community = capture(#"([^，,。；;]{2,24}(?:小区|花园|家园|公寓|苑|府|城))"#, in: rawText)
-            let building = capture(#"([0-9一二三四五六七八九十百]+\s*(?:号楼|栋|幢|座))"#, in: rawText)
-            let room = capture(#"([0-9一二三四五六七八九十百]+\s*单元\s*[0-9一二三四五六七八九十百]+\s*(?:室|号))|([0-9一二三四五六七八九十百]+\s*室)"#, in: rawText)
+            let address = segmentLines.first(where: isLikelyAddress) ?? ""
+            let community = captureFirstGroup(#"([^，,。；;]{2,24}(?:小区|花园|家园|公寓|苑|府|城))"#, in: rawText)
+            let building = captureFirstGroup(#"([0-9一二三四五六七八九十百]+\s*(?:号楼|栋|幢|座))"#, in: rawText)
+            let room = captureFirstGroup(#"([0-9一二三四五六七八九十百]+\s*单元\s*[0-9一二三四五六七八九十百]+\s*(?:室|号))|([0-9一二三四五六七八九十百]+\s*室)"#, in: rawText)
 
             return DeliveryOrder(
                 orderNumber: item.number,
-                address: addressLine,
+                address: address,
                 community: community,
                 building: building,
                 room: room,
@@ -80,22 +84,14 @@ enum OrderOCRService {
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return "" }
         for index in 1..<match.numberOfRanges {
-            if let range = Range(match.range(at: index), in: text) {
-                let value = String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !value.isEmpty { return value }
-            }
+            guard let range = Range(match.range(at: index), in: text) else { continue }
+            let value = String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !value.isEmpty { return value }
         }
         return ""
     }
 
     private static func isLikelyAddress(_ line: String) -> Bool {
         line.range(of: #"(?:省|市|区|县|路|街|巷|小区|花园|家园|公寓|苑|号楼|栋|幢|单元|室)"#, options: .regularExpression) != nil
-    }
-
-    private static func capture(_ pattern: String, in text: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-              let range = Range(match.range(at: 1), in: text) else { return "" }
-        return String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
