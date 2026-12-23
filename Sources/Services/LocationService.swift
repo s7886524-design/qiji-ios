@@ -5,7 +5,8 @@ import Combine
 final class LocationService: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var latitude: Double?
     @Published private(set) var longitude: Double?
-    @Published private(set) var authorizationDenied = false\n    @Published private(set) var locationUpdateID = UUID()
+    @Published private(set) var authorizationDenied = false
+    @Published private(set) var locationUpdateID = UUID()
 
     private let manager = CLLocationManager()
 
