@@ -2,6 +2,9 @@ import SwiftUI
 
 struct BuildingsView: View {
     @StateObject private var store = LocalStore()
+    @StateObject private var locationService = LocationService()
+    @State private var pendingBuildingID: UUID?
+    @State private var showLocationError = false
     @State private var communityName = ""
     @State private var selectedCommunityID: UUID?
     @State private var buildingNumber = ""
@@ -24,15 +27,32 @@ struct BuildingsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             ForEach(items) { building in
-                                HStack {
-                                    Image(systemName: "building.2")
-                                    Text(building.buildingNumber)
-                                    Spacer()
-                                    Text(statusText(building.verification))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Image(systemName: "building.2")
+                                        Text(building.buildingNumber)
+                                        Spacer()
+                                        Text(statusText(building.verification))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    HStack {
+                                        Text(building.latitude != nil && building.longitude != nil
+                                             ? "已有楼栋坐标"
+                                             : "尚未采集坐标")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Button {
+                                            pendingBuildingID = building.id
+                                            locationService.locateNow()
+                                        } label: {
+                                            Label("采集当前位置", systemImage: "location")
+                                                .font(.caption)
+                                        }
+                                    }
                                 }
-                                .padding(.vertical, 3)
+                                .padding(.vertical, 5)
                             }
                         }
                         .padding(.vertical, 4)
@@ -56,6 +76,24 @@ struct BuildingsView: View {
                 }
             }
             .navigationTitle("楼栋档案")
+            .onChange(of: locationService.locationUpdateID) { _ in
+                guard let buildingID = pendingBuildingID,
+                      let latitude = locationService.latitude,
+                      let longitude = locationService.longitude else { return }
+                store.updateBuildingCoordinate(buildingID: buildingID, latitude: latitude, longitude: longitude)
+                pendingBuildingID = nil
+            }
+            .onChange(of: locationService.authorizationDenied) { denied in
+                if denied {
+                    pendingBuildingID = nil
+                    showLocationError = true
+                }
+            }
+            .alert("定位不可用", isPresented: $showLocationError) {
+                Button("知道了", role: .cancel) {}
+            } message: {
+                Text("请在 iPhone 设置中允许骑迹使用位置，然后回到楼栋档案重试。")
+            }
             .alert("添加小区", isPresented: $showCommunityField) {
                 TextField("小区名称", text: $communityName)
                 Button("取消", role: .cancel) { communityName = "" }
