@@ -1,106 +1,239 @@
 import SwiftUI
 import CoreLocation
 import MapLibre
+import UIKit
+
+private struct MapBuildingLabel: Identifiable {
+    let id: String
+    let number: String
+    let coordinate: CLLocationCoordinate2D
+}
 
 struct MapHomeView: View {
     @State private var area = DeliveryArea()
     @StateObject private var locationService = LocationService()
+    @StateObject private var store = LocalStore()
     @State private var showLocationDenied = false
-    @State private var showCenterNotice = true
+    @State private var showMapOptions = false
+    @State private var selectedFilter = "全部楼栋"
+
+    private let filters = ["全部楼栋", "已定位", "待采集"]
+
+    private var mapBuildings: [MapBuildingLabel] {
+        let communities = Dictionary(uniqueKeysWithValues: store.communities.map { ($0.id, $0.name) })
+        return store.buildings.compactMap { building in
+            guard let latitude = building.latitude,
+                  let longitude = building.longitude else { return nil }
+            let community = communities[building.communityID] ?? ""
+            let hasCoordinate = building.latitude != nil && building.longitude != nil
+            if selectedFilter == "待采集" && hasCoordinate { return nil }
+            if selectedFilter == "已定位" && !hasCoordinate { return nil }
+            return MapBuildingLabel(
+                id: building.id.uuidString,
+                number: building.buildingNumber,
+                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            )
+        }
+    }
 
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .top) {
-                QijiMapView(center: area.center)
-                    .ignoresSafeArea(edges: .bottom)
+        ZStack(alignment: .top) {
+            QijiMapView(center: area.center, buildings: mapBuildings)
+                .ignoresSafeArea()
 
-                VStack(spacing: 12) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("配送工作台")
-                                .font(.headline)
-                            Text("南昌 · 西湖区配送地图")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button {
-                            locationService.locateNow()
-                        } label: {
-                            Label("定位", systemImage: "location.fill")
-                                .font(.subheadline.weight(.medium))
-                                .padding(.horizontal, 12)
+            VStack(spacing: 10) {
+                header
+                HStack(spacing: 8) {
+                    ForEach(filters, id: \.self) { filter in
+                        Button { selectedFilter = filter } label: {
+                            Text(filter)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(selectedFilter == filter ? .white : Color(red: 0.25, green: 0.28, blue: 0.32))
+                                .padding(.horizontal, 14)
                                 .padding(.vertical, 9)
-                                .background(.ultraThinMaterial, in: Capsule())
+                                .background(selectedFilter == filter ? Color(red: 0.86, green: 0.12, blue: 0.16) : .white, in: Capsule())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .padding(14)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
-
-                    if showCenterNotice && area.center == nil {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "location.circle")
-                                .font(.title3)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("等待确认配送中心")
-                                    .font(.subheadline.weight(.semibold))
-                                Text("首次使用时获取 GPS 定位，或在地图上设置中心。你发来的截图只用于参考，不会被当作精确坐标。")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Button {
-                                showCenterNotice = false
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.caption.weight(.semibold))
-                            }
-                        }
-                        .padding(14)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                    }
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.horizontal, 14)
+                Spacer()
+                mapSummary
             }
-            .navigationBarHidden(true)
-            .onChange(of: locationService.latitude) { latitude in
-                guard let latitude, let longitude = locationService.longitude else { return }
-                area.setCenter(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+            .padding(.top, 8)
+        }
+        .onChange(of: locationService.latitude) { latitude in
+            guard let latitude, let longitude = locationService.longitude else { return }
+            area.setCenter(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+        }
+        .onChange(of: locationService.authorizationDenied) { denied in
+            showLocationDenied = denied
+        }
+        .alert("无法获取定位", isPresented: $showLocationDenied) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("请在 iPhone 设置中允许骑迹使用位置。")
+        }
+        .confirmationDialog("地图工具", isPresented: $showMapOptions, titleVisibility: .visible) {
+            Button("定位到当前位置") { locationService.locateNow() }
+            Button("刷新楼栋数据") { store.refresh() }
+            Button("取消", role: .cancel) {}
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("骑迹配送地图")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.17))
+                Text("南昌 · 西湖区")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color(red: 0.48, green: 0.51, blue: 0.55))
             }
-            .onChange(of: locationService.authorizationDenied) { denied in
-                showLocationDenied = denied
+            Spacer()
+            Button { showMapOptions = true } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.22, green: 0.25, blue: 0.29))
+                    .frame(width: 40, height: 40)
+                    .background(Color.white, in: Circle())
             }
-            .alert("无法获取定位", isPresented: $showLocationDenied) {
-                Button("知道了", role: .cancel) {}
-            } message: {
-                Text("请在 iPhone 设置中允许骑迹使用位置。")
+            Button { locationService.locateNow() } label: {
+                Image(systemName: "location.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Color(red: 0.86, green: 0.12, blue: 0.16), in: Circle())
             }
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(.white, in: RoundedRectangle(cornerRadius: 16))
+        .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+        .padding(.horizontal, 14)
+    }
+
+    private var mapSummary: some View {
+        HStack(spacing: 0) {
+            summaryItem(value: "\(store.communities.count)", title: "小区")
+            Divider().frame(height: 34)
+            summaryItem(value: "\(store.buildings.count)", title: "登记楼栋")
+            Divider().frame(height: 34)
+            summaryItem(value: "\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集位置")
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.up")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Color(red: 0.55, green: 0.58, blue: 0.62))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.10), radius: 16, y: 5)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 8)
+    }
+
+    private func summaryItem(value: String, title: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value).font(.system(size: 19, weight: .bold, design: .rounded)).foregroundStyle(Color(red: 0.16, green: 0.18, blue: 0.21))
+            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(red: 0.52, green: 0.55, blue: 0.59))
+        }
+        .frame(minWidth: 68, alignment: .leading)
     }
 }
 
 struct QijiMapView: UIViewRepresentable {
     let center: CLLocationCoordinate2D?
+    let buildings: [MapBuildingLabel]
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MLNMapView {
         let styleURL = Bundle.main.url(forResource: "nanchang-osm-style", withExtension: "json")
         let mapView = MLNMapView(frame: .zero, styleURL: styleURL)
+        mapView.delegate = context.coordinator
         mapView.logoView.isHidden = false
         mapView.attributionButton.isHidden = false
-        // City-level fallback is only an initial viewport, never the user's delivery-center coordinate.
+        mapView.showsUserLocation = true
         mapView.setCenter(
             center ?? CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88),
-            zoomLevel: center == nil ? 11 : 14,
+            zoomLevel: center == nil ? 13 : 16,
             animated: false
         )
+        context.coordinator.update(buildings: buildings, on: mapView)
         return mapView
     }
 
     func updateUIView(_ mapView: MLNMapView, context: Context) {
         if let center {
-            mapView.setCenter(center, zoomLevel: 14, animated: true)
+            mapView.setCenter(center, zoomLevel: 16, animated: true)
+        }
+        context.coordinator.update(buildings: buildings, on: mapView)
+    }
+
+    final class Coordinator: NSObject, MLNMapViewDelegate {
+        private var currentIDs = Set<String>()
+
+        func update(buildings: [MapBuildingLabel], on mapView: MLNMapView) {
+            let incomingIDs = Set(buildings.map(\.id))
+            if incomingIDs == currentIDs { return }
+            let old = mapView.annotations?.filter { $0 is BuildingNumberAnnotation } ?? []
+            if !old.isEmpty { mapView.removeAnnotations(old) }
+            let annotations = buildings.map { item -> BuildingNumberAnnotation in
+                let annotation = BuildingNumberAnnotation()
+                annotation.coordinate = item.coordinate
+                annotation.title = item.number
+                annotation.buildingID = item.id
+                return annotation
+            }
+            if !annotations.isEmpty { mapView.addAnnotations(annotations) }
+            currentIDs = incomingIDs
+        }
+
+        func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            guard let building = annotation as? BuildingNumberAnnotation else { return nil }
+            let reuseID = "qiji-building-number"
+            let view = (mapView.dequeueReusableAnnotationView(withIdentifier: reuseID) as? BuildingNumberBadgeView)
+                ?? BuildingNumberBadgeView(annotation: building, reuseIdentifier: reuseID)
+            view.annotation = building
+            view.setNumber(building.title ?? "")
+            return view
         }
     }
+}
+
+private final class BuildingNumberAnnotation: NSObject, MLNAnnotation {
+    var coordinate: CLLocationCoordinate2D = kCLLocationCoordinate2DInvalid
+    var title: String?
+    var buildingID: String = ""
+}
+
+private final class BuildingNumberBadgeView: MLNAnnotationView {
+    private let label = UILabel()
+
+    override init(annotation: MLNAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        frame = CGRect(x: 0, y: 0, width: 54, height: 28)
+        backgroundColor = UIColor(red: 0.86, green: 0.12, blue: 0.16, alpha: 1)
+        layer.cornerRadius = 8
+        layer.borderWidth = 1.5
+        layer.borderColor = UIColor.white.cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.18
+        layer.shadowRadius = 3
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+        label.frame = bounds.insetBy(dx: 3, dy: 1)
+        label.textAlignment = .center
+        label.font = .systemFont(ofSize: 12, weight: .bold)
+        label.textColor = .white
+        label.adjustsFontSizeToFitWidth = true
+        addSubview(label)
+        centerOffset = CGPoint(x: 0, y: -10)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func setNumber(_ number: String) { label.text = number }
 }
