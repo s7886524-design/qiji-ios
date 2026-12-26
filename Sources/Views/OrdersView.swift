@@ -6,10 +6,8 @@ struct OrdersView: View {
     @StateObject private var store = LocalStore()
     @StateObject private var locationService = LocationService()
     @State private var selectedImage: PhotosPickerItem?
-    @State private var drafts: [DeliveryOrder] = []
     @State private var isRecognizing = false
     @State private var errorMessage: String?
-    @State private var showSaved = false
     @State private var mixedRoutePlan: MixedModeRoutePlan?
     @State private var isBuildingRoute = false
     @State private var waitingForRouteLocation = false
@@ -58,42 +56,6 @@ struct OrdersView: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
 
-                if !drafts.isEmpty {
-                    VStack(alignment: .leading, spacing: 13) {
-                        HStack(alignment: .firstTextBaseline) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("核对识别结果")
-                                    .font(.system(size: 19, weight: .bold))
-                                    .foregroundStyle(QijiDesign.ink)
-                                Text("\(drafts.count) 笔待确认 · 信息可直接修改")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(QijiDesign.secondaryInk)
-                            }
-                            Spacer()
-                            Text("未保存")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(QijiDesign.orange)
-                        }
-                        ForEach($drafts) { $order in
-                            draftEditor(order: $order)
-                        }
-                        Button {
-                            store.saveOrders(drafts)
-                            drafts.removeAll()
-                            selectedImage = nil
-                            showSaved = true
-                        } label: {
-                            Label("确认保存全部订单", systemImage: "checkmark")
-                                .font(.system(size: 14, weight: .semibold))
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                                .foregroundStyle(.white)
-                                .background(QijiDesign.blue, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                        }
-                        .buttonStyle(QijiPressStyle())
-                        .disabled(!drafts.contains(where: { !$0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
-                    }
-                }
 
                 VStack(alignment: .leading, spacing: 13) {
                     HStack {
@@ -182,9 +144,6 @@ struct OrdersView: View {
         .alert("提示", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("知道了", role: .cancel) { errorMessage = nil }
         } message: { Text(errorMessage ?? "") }
-        .alert("保存完成", isPresented: $showSaved) {
-            Button("好", role: .cancel) {}
-        } message: { Text("新订单已保存在本机。重复订单号会自动跳过。") }
     }
 
     private var screenshotImportCard: some View {
@@ -531,10 +490,11 @@ struct OrdersView: View {
             }
             let result = try await OrderOCRService.recognize(in: data)
             guard !result.isEmpty else {
-                errorMessage = "没有识别到可用文字。请确认截图完整清晰，或手动填写订单信息。"
+                errorMessage = "没有识别到有效的订单号和收货地址，请换一张清晰完整的截图。"
                 return
             }
-            drafts = result
+            store.saveOrders(result)
+            selectedImage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
