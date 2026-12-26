@@ -40,7 +40,9 @@ struct MapHomeView: View {
         return store.buildings.compactMap { building in
             let coordinate: CLLocationCoordinate2D?
             if let ring = building.boundary, ring.count >= 3 {
-                coordinate = Self.interiorCenter(of: ring)
+                coordinate = Self.interiorCenter(of: ring) ?? building.latitude.flatMap { latitude in
+                    building.longitude.map { longitude in CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+                }
             } else if let latitude = building.latitude, let longitude = building.longitude {
                 coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
             } else {
