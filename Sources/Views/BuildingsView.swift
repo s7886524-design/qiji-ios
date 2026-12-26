@@ -145,7 +145,7 @@ struct BuildingsView: View {
             .background(Color(red: 0.96, green: 0.96, blue: 0.96))
             .navigationTitle("楼栋档案")
             .navigationBarTitleDisplayMode(.inline)
-            .fileImporter(isPresented: $showGeoJSONImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
+            .fileImporter(isPresented: $showGeoJSONImporter, allowedContentTypes: [.json, UTType(filenameExtension: "geojson") ?? .json], allowsMultipleSelection: false) { result in
                 do {
                     let url = try result.get().first
                     guard let url else { return }
