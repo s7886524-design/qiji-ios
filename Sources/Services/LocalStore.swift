@@ -127,6 +127,153 @@ final class LocalStore: ObservableObject {
             .filter { !$0.isWhitespace && !"，,。.;；、".contains($0) }
     }
 
+
+    @discardableResult
+    func importGeoJSON(_ data: Data) throws -> (communities: Int, buildings: Int) {
+        let root = try JSONSerialization.jsonObject(with: data)
+        guard let collection = root as? [String: Any],
+              (collection["type"] as? String) == "FeatureCollection",
+              let features = collection["features"] as? [[String: Any]] else {
+            throw GeoJSONImportError.invalidFile
+        }
+
+        var importedCommunities = 0
+        var importedBuildings = 0
+
+        for feature in features {
+            guard let properties = feature["properties"] as? [String: Any],
+                  let geometry = feature["geometry"] as? [String: Any],
+                  let geometryType = geometry["type"] as? String,
+                  let rawCoordinates = geometry["coordinates"] else { continue }
+
+            let ring = Self.outerRing(from: rawCoordinates, geometryType: geometryType)
+            guard ring.count >= 4 else { continue }
+
+            let kind = ((properties["kind"] as? String)
+                ?? (properties["feature_type"] as? String)
+                ?? (properties["type"] as? String)
+                ?? "").lowercased()
+            let name = (properties["name"] as? String)
+                ?? (properties["community_name"] as? String)
+                ?? ""
+            let normalizedKind = kind.replacingOccurrences(of: "_", with: "").replacingOccurrences(of: "-", with: "")
+
+            if ["community", "residentialcommunity", "小区"].contains(normalizedKind) {
+                guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                if let index = communities.firstIndex(where: { Self.normalized($0.name) == Self.normalized(name) }) {
+                    communities[index].boundary = ring
+                } else {
+                    communities.append(ResidentialCommunity(name: name, boundary: ring))
+                    importedCommunities += 1
+                }
+                continue
+            }
+
+            if ["building", "footprint", "楼栋", "建筑"].contains(normalizedKind) {
+                let communityName = (properties["community"] as? String)
+                    ?? (properties["community_name"] as? String)
+                    ?? name
+                let number = (properties["building_number"] as? String)
+                    ?? (properties["building_no"] as? String)
+                    ?? (properties["ref"] as? String)
+                    ?? (properties["name"] as? String)
+                    ?? ""
+                guard !communityName.isEmpty, !number.isEmpty else { continue }
+
+                let communityID: UUID
+                if let existing = communities.first(where: { Self.normalized($0.name) == Self.normalized(communityName) }) {
+                    communityID = existing.id
+                } else {
+                    let created = ResidentialCommunity(name: communityName)
+                    communities.append(created)
+                    communityID = created.id
+                    importedCommunities += 1
+                }
+
+                let points = ring.compactMap { pair -> CLLocationCoordinate2D? in
+                    guard pair.count >= 2 else { return nil }
+                    return CLLocationCoordinate2D(latitude: pair[1], longitude: pair[0])
+                }
+                let center = Self.center(of: points)
+                if let index = buildings.firstIndex(where: {
+                    $0.communityID == communityID && Self.normalized($0.buildingNumber) == Self.normalized(number)
+                }) {
+                    buildings[index].boundary = ring
+                    buildings[index].latitude = center.latitude
+                    buildings[index].longitude = center.longitude
+                    buildings[index].verification = .mapFootprintOnly
+                } else {
+                    buildings.append(DeliveryBuilding(
+                        communityID: communityID,
+                        buildingNumber: number,
+                        latitude: center.latitude,
+                        longitude: center.longitude,
+                        verification: .mapFootprintOnly,
+                        boundary: ring
+                    ))
+                    importedBuildings += 1
+                }
+            }
+        }
+
+        guard importedCommunities + importedBuildings > 0 else {
+            throw GeoJSONImportError.noSupportedFeatures
+        }
+        save()
+        return (importedCommunities, importedBuildings)
+    }
+
+    private static func outerRing(from raw: Any, geometryType: String) -> [[Double]] {
+        let coordinates: Any
+        switch geometryType {
+        case "Polygon":
+            guard let polygon = raw as? [Any], let outer = polygon.first else { return [] }
+            coordinates = outer
+        case "MultiPolygon":
+            guard let polygons = raw as? [Any],
+                  let firstPolygon = polygons.first as? [Any],
+                  let outer = firstPolygon.first else { return [] }
+            coordinates = outer
+        default:
+            return []
+        }
+        guard let values = coordinates as? [[NSNumber]] else { return [] }
+        return values.compactMap { pair in
+            guard pair.count >= 2 else { return nil }
+            let longitude = pair[0].doubleValue
+            let latitude = pair[1].doubleValue
+            guard longitude.isFinite, latitude.isFinite,
+                  (-180...180).contains(longitude), (-90...90).contains(latitude) else { return nil }
+            return [longitude, latitude]
+        }
+    }
+
+    private static func center(of points: [CLLocationCoordinate2D]) -> CLLocationCoordinate2D {
+        let values = points.dropLast(points.first?.latitude == points.last?.latitude ? 1 : 0)
+        guard !values.isEmpty else { return points[0] }
+        return CLLocationCoordinate2D(
+            latitude: values.map(\.latitude).reduce(0, +) / Double(values.count),
+            longitude: values.map(\.longitude).reduce(0, +) / Double(values.count)
+        )
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            .filter { !$0.isWhitespace && !"，,。.;；、".contains($0) }
+    }
+
+    enum GeoJSONImportError: LocalizedError {
+        case invalidFile
+        case noSupportedFeatures
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidFile: return "文件不是有效的 GeoJSON FeatureCollection。"
+            case .noSupportedFeatures: return "没有找到可识别的小区或楼栋面数据。请检查 properties.kind、name 和 geometry。"
+            }
+        }
+    }
+
     func refresh() {
         load()
         loadOrders()
