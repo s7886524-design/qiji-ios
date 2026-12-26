@@ -597,7 +597,7 @@ struct QijiMapView: UIViewRepresentable {
             annotationManager.annotations = buildings.map { item in
                 var annotation = PointAnnotation(coordinate: item.coordinate)
                 if item.isEditable {
-                    annotation.textField = item.number.isEmpty ? "●" : "●\\n\\(item.number)"
+                    annotation.textField = item.number.isEmpty ? "●" : "●\n\(item.number)"
                 } else {
                     annotation.textField = item.number
                 }
