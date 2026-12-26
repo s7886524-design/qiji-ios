@@ -45,6 +45,14 @@ final class LocalStore: ObservableObject {
         save()
     }
 
+    func updateBuildingNumber(buildingID: UUID, number: String) {
+        guard let index = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        let value = number.trimmingCharacters(in: .whitespacesAndNewlines)
+        buildings[index].buildingNumber = value
+        buildings[index].verification = .userCorrected
+        save()
+    }
+
     func addEntrance(buildingID: UUID, name: String, kind: BuildingEntrance.Kind, coordinate: (Double, Double), notes: String = "") {
         guard buildings.contains(where: { $0.id == buildingID }) else { return }
         entrances.append(BuildingEntrance(
@@ -180,7 +188,7 @@ final class LocalStore: ObservableObject {
                     ?? (properties["ref"] as? String)
                     ?? (properties["name"] as? String)
                     ?? ""
-                guard !communityName.isEmpty, !number.isEmpty else { continue }
+                guard !communityName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
                 processedFeatures += 1
 
                 let communityID: UUID
@@ -198,13 +206,28 @@ final class LocalStore: ObservableObject {
                     return CLLocationCoordinate2D(latitude: pair[1], longitude: pair[0])
                 }
                 let center = Self.center(of: points)
-                if let index = buildings.firstIndex(where: {
-                    $0.communityID == communityID && Self.normalized($0.buildingNumber) == Self.normalized(number)
-                }) {
+                let existingIndex: Int?
+                if number.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    let first = ring[0]
+                    existingIndex = buildings.firstIndex(where: { building in
+                        guard building.communityID == communityID,
+                              building.buildingNumber.isEmpty,
+                              let oldRing = building.boundary,
+                              let oldFirst = oldRing.first, oldFirst.count >= 2 else { return false }
+                        return abs(oldFirst[0] - first[0]) < 0.0000001 &&
+                            abs(oldFirst[1] - first[1]) < 0.0000001
+                    })
+                } else {
+                    existingIndex = buildings.firstIndex(where: {
+                        $0.communityID == communityID && Self.normalized($0.buildingNumber) == Self.normalized(number)
+                    })
+                }
+                if let index = existingIndex {
                     buildings[index].boundary = ring
                     buildings[index].latitude = center.latitude
                     buildings[index].longitude = center.longitude
-                    buildings[index].verification = .mapFootprintOnly
+                    if !number.isEmpty { buildings[index].buildingNumber = number }
+                    buildings[index].verification = buildings[index].buildingNumber.isEmpty ? .mapFootprintOnly : buildings[index].verification
                 } else {
                     buildings.append(DeliveryBuilding(
                         communityID: communityID,
