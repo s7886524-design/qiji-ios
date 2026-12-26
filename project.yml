@@ -22,6 +22,7 @@ targets:
       path: Resources/Info.plist
       properties:
         CFBundleDisplayName: 骑迹
+        UILaunchScreen: {}
         MBXAccessToken: "$(MAPBOX_PUBLIC_TOKEN)"
         NSLocationWhenInUseUsageDescription: 骑迹需要定位以显示当前位置、采集楼栋入口并辅助配送。
         NSLocationAlwaysAndWhenInUseUsageDescription: 你主动开始跑单后，骑迹需要在后台记录配送轨迹。
