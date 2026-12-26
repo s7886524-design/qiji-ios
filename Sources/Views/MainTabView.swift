@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainTabView: View {
     @State private var selectedTab = 0
+    @StateObject private var runRecorder = RunRecorder()
 
     var body: some View {
         Group {
@@ -9,7 +10,7 @@ struct MainTabView: View {
             case 0: MapHomeView()
             case 1: OrdersView()
             case 2: BuildingsView()
-            default: RunView()
+            default: RunView(recorder: runRecorder)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
