@@ -421,59 +421,18 @@ struct MapHomeView: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(selectedFilter == "待采集" ? "需要补充的位置" : "配送区域概览")
+                    Text("配送区域概览")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(QijiDesign.ink)
-                    Text(selectedFilter == "待采集" ? "完成楼栋定位后可参与路线规划" : "楼栋数据与入口信息")
+                    Text("楼栋数据与入口信息")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(QijiDesign.secondaryInk)
                 }
             }
-            if selectedFilter == "待采集" {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(pendingBuildings.count)")
-                        .font(.system(size: 31, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(QijiDesign.ink)
-                    Text("栋待采集")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(QijiDesign.secondaryInk)
-                    Spacer()
-                    if pendingBuildings.isEmpty {
-                        Text("全部完成").font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
-                    }
-                }
-                if !pendingBuildings.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 7) {
-                            ForEach(pendingBuildings.prefix(8)) { building in
-                                Text("\(store.communityName(for: building)) · \(building.buildingNumber)")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(QijiDesign.ink)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 7)
-                                    .background(QijiDesign.canvas, in: Capsule())
-                            }
-                        }
-                    }
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    summaryItem(value: "\(store.communities.count)", title: "小区")
-                    Spacer()
-                    summaryItem(value: "\(store.buildings.count)", title: "登记楼栋")
-                    Spacer()
-                    summaryItem(value: "\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集")
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text("\(store.entrances.count)")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .foregroundStyle(QijiDesign.ink)
-                        Text("入口点")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(QijiDesign.secondaryInk)
-                    }
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                drawerMetric(value: "\(store.communities.count)", title: "小区")
+                drawerMetric(value: "\(visibleBuildings.count)", title: "当前楼栋")
+                drawerMetric(value: "\(store.entrances.count)", title: "入口")
             }
         }
         .padding(.horizontal, 17)
