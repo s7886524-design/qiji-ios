@@ -5,9 +5,6 @@ options:
     iOS: "16.0"
   createIntermediateGroups: true
 packages:
-  MapLibre:
-    url: https://github.com/maplibre/maplibre-gl-native-distribution
-    from: 7.0.0
   MapboxMaps:
     url: https://github.com/mapbox/mapbox-maps-ios-binary
     exactVersion: 11.37.1
@@ -37,7 +34,5 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
     dependencies:
-      - package: MapLibre
-        product: MapLibre
       - package: MapboxMaps
         product: MapboxMaps
