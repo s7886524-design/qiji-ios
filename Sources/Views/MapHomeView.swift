@@ -79,8 +79,16 @@ struct MapHomeView: View {
         }
         .confirmationDialog("地图工具", isPresented: $showMapOptions, titleVisibility: .visible) {
             Button("定位到当前位置") { locationService.locateNow() }
+            Button("离线地图管理") { showOfflineMap = true }
             Button("刷新楼栋数据") { store.refresh() }
             Button("取消", role: .cancel) {}
+        }
+        .sheet(isPresented: $showOfflineMap) {
+            let fallback = CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88)
+            let current = locationService.latitude.flatMap { latitude in
+                locationService.longitude.map { longitude in CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+            } ?? area.center ?? fallback
+            OfflineMapSheet(service: offlineMapService, center: current)
         }
     }
 
@@ -207,6 +215,7 @@ struct QijiMapView: UIViewRepresentable {
         private var annotationManager: PointAnnotationManager?
 
         func attach(to mapView: MapView) {
+            mapView.location.options.puckType = .puck2D()
             annotationManager = mapView.annotations.makePointAnnotationManager()
             annotationManager?.iconAllowOverlap = true
             annotationManager?.textAllowOverlap = true
