@@ -1,0 +1,82 @@
+workflows:
+  qiji-unsigned-ios:
+    name: Qiji - Unsigned iOS IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      groups:
+        - mapbox_credentials
+      xcode: latest
+
+    scripts:
+      - name: Check build tools
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          brew --version
+
+      - name: Install XcodeGen
+        script: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Configure Mapbox package credentials
+        script: |
+          set -euo pipefail
+          test -n "${MAPBOX_DOWNLOADS_TOKEN:-}" || {
+            echo "Missing MAPBOX_DOWNLOADS_TOKEN in Codemagic variable group mapbox_credentials"
+            exit 1
+          }
+          test -n "${MAPBOX_PUBLIC_TOKEN:-}" || {
+            echo "Missing MAPBOX_PUBLIC_TOKEN in Codemagic variable group mapbox_credentials"
+            exit 1
+          }
+          printf 'machine api.mapbox.com\nlogin mapbox\npassword %s\n' "$MAPBOX_DOWNLOADS_TOKEN" > "$HOME/.netrc"
+          chmod 600 "$HOME/.netrc"
+
+      - name: Generate Xcode project
+        script: |
+          set -euo pipefail
+          xcodegen generate
+          test -d Qiji.xcodeproj
+
+      - name: Resolve Swift packages
+        script: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project Qiji.xcodeproj \
+            -scheme Qiji
+
+      - name: Build unsigned iOS app
+        script: |
+          set -euo pipefail
+          xcodebuild \
+            -project Qiji.xcodeproj \
+            -scheme Qiji \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
+            MAPBOX_PUBLIC_TOKEN="$MAPBOX_PUBLIC_TOKEN" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned IPA
+        script: |
+          set -euo pipefail
+          APP_PATH="$CM_BUILD_DIR/build/DerivedData/Build/Products/Release-iphoneos/Qiji.app"
+          test -d "$APP_PATH"
+          mkdir -p "$CM_BUILD_DIR/package/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/package/Payload/Qiji.app"
+          cd "$CM_BUILD_DIR/package"
+          /usr/bin/zip -qry "$CM_BUILD_DIR/Qiji-unsigned.ipa" Payload
+          test -s "$CM_BUILD_DIR/Qiji-unsigned.ipa"
+
+    artifacts:
+      - Qiji-unsigned.ipa
+      - build/DerivedData/Logs/**/*.log
+      - build/DerivedData/Build/Products/Release-iphoneos/Qiji.app
