@@ -29,15 +29,25 @@ struct MapHomeView: View {
     @State private var drawerExpanded = false
     @State private var is3D = false
     @State private var cameraResetID = 0
-    @State private var selectedFilter = "全部楼栋"
+    @State private var selectedFilter = "全部定位"
     @State private var selectedBuildingID: UUID?
     @State private var editBuildingNumber = ""
 
-    private let filters = ["全部楼栋", "已定位", "待采集"]
+    private let filters = ["全部定位", "已定位", "已采集"]
+
+    private var visibleBuildings: [DeliveryBuilding] {
+        switch selectedFilter {
+        case "已定位":
+            return store.buildings.filter { $0.latitude != nil && $0.longitude != nil }
+        case "已采集":
+            return store.buildings.filter { $0.verification == .verified || $0.verification == .userCorrected }
+        default:
+            return store.buildings
+        }
+    }
 
     private var mapBuildings: [MapBuildingLabel] {
-        guard selectedFilter != "待采集" else { return [] }
-        return store.buildings.compactMap { building in
+        visibleBuildings.compactMap { building in
             let coordinate: CLLocationCoordinate2D?
             if let ring = building.boundary, ring.count >= 3 {
                 coordinate = Self.interiorCenter(of: ring) ?? building.latitude.flatMap { latitude in
@@ -71,12 +81,12 @@ struct MapHomeView: View {
     }
 
     private var mapPolygons: [MapPolygonLabel] {
-        guard selectedFilter != "待采集" else { return [] }
         let communities = store.communities.compactMap { item -> MapPolygonLabel? in
             guard let ring = item.boundary, ring.count >= 3 else { return nil }
             return MapPolygonLabel(id: "community-\(item.id.uuidString)", coordinates: ring, kind: .community)
         }
-        let buildings = store.buildings.compactMap { item -> MapPolygonLabel? in
+        let visibleIDs = Set(visibleBuildings.map(\.id))
+        let buildings = store.buildings.filter { visibleIDs.contains($0.id) }.compactMap { item -> MapPolygonLabel? in
             guard let ring = item.boundary, ring.count >= 3 else { return nil }
             return MapPolygonLabel(id: "building-\(item.id.uuidString)", coordinates: ring, kind: .building)
         }
@@ -565,7 +575,9 @@ struct QijiMapView: UIViewRepresentable {
         }
 
         func attach(to mapView: MapView) {
-            mapView.location.options.puckType = .puck2D()
+            mapView.location.options.puckType = .puck2D(.makeDefault(showBearing: true))
+            mapView.location.options.puckBearing = .heading
+            mapView.location.options.puckBearingEnabled = true
             polygonManager = mapView.annotations.makePolygonAnnotationManager()
             annotationManager = mapView.annotations.makePointAnnotationManager()
             annotationManager?.iconAllowOverlap = true
