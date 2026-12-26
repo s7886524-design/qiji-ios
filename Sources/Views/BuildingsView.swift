@@ -7,6 +7,7 @@ struct BuildingsView: View {
     @State private var pendingEntranceBuildingID: UUID?
     @State private var pendingEntranceKind: BuildingEntrance.Kind?
     @State private var showLocationError = false
+    @State private var locationErrorMessage = "请在 iPhone 设置中允许骑迹使用位置，然后回到楼栋档案重试。"
     @State private var communityName = ""
     @State private var selectedCommunityID: UUID?
     @State private var buildingNumber = ""
@@ -131,6 +132,13 @@ struct BuildingsView: View {
 
                 if let buildingID = pendingEntranceBuildingID,
                    let kind = pendingEntranceKind {
+                    guard let accuracy = locationService.horizontalAccuracy, accuracy <= 35 else {
+                        pendingEntranceBuildingID = nil
+                        pendingEntranceKind = nil
+                        locationErrorMessage = "当前位置精度不足（需要 35 米以内）。请靠近入口或停车点，等待定位稳定后再采集。"
+                        showLocationError = true
+                        return
+                    }
                     store.addEntrance(
                         buildingID: buildingID,
                         name: entranceName(kind),
@@ -152,13 +160,14 @@ struct BuildingsView: View {
                     pendingBuildingID = nil
                     pendingEntranceBuildingID = nil
                     pendingEntranceKind = nil
+                    locationErrorMessage = "请在 iPhone 设置中允许骑迹使用位置，然后回到楼栋档案重试。"
                     showLocationError = true
                 }
             }
             .alert("定位不可用", isPresented: $showLocationError) {
                 Button("知道了", role: .cancel) {}
             } message: {
-                Text("请在 iPhone 设置中允许骑迹使用位置，然后回到楼栋档案重试。")
+                Text(locationErrorMessage)
             }
             .alert("添加小区", isPresented: $showCommunityField) {
                 TextField("小区名称", text: $communityName)
