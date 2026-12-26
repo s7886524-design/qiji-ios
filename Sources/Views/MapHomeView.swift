@@ -9,6 +9,7 @@ struct MapBuildingLabel: Identifiable {
     let coordinate: CLLocationCoordinate2D
     let isEntrance: Bool
     let entranceKind: BuildingEntrance.Kind?
+    let isEditable: Bool = false
 }
 
 struct MapPolygonLabel: Identifiable {
@@ -29,20 +30,30 @@ struct MapHomeView: View {
     @State private var is3D = false
     @State private var cameraResetID = 0
     @State private var selectedFilter = "全部楼栋"
+    @State private var selectedBuildingID: UUID?
+    @State private var editBuildingNumber = ""
 
     private let filters = ["全部楼栋", "已定位", "待采集"]
 
     private var mapBuildings: [MapBuildingLabel] {
         guard selectedFilter != "待采集" else { return [] }
         return store.buildings.compactMap { building in
-            guard let latitude = building.latitude,
-                  let longitude = building.longitude else { return nil }
+            let coordinate: CLLocationCoordinate2D?
+            if let ring = building.boundary, ring.count >= 3 {
+                coordinate = Self.interiorCenter(of: ring)
+            } else if let latitude = building.latitude, let longitude = building.longitude {
+                coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            } else {
+                coordinate = nil
+            }
+            guard let coordinate else { return nil }
             return MapBuildingLabel(
                 id: building.id.uuidString,
                 number: building.buildingNumber,
-                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                coordinate: coordinate,
                 isEntrance: false,
-                entranceKind: nil
+                entranceKind: nil,
+                isEditable: building.boundary != nil
             )
         } + store.entrances.compactMap { entrance in
             guard store.buildings.contains(where: { $0.id == entrance.buildingID }) else { return nil }
@@ -51,7 +62,8 @@ struct MapHomeView: View {
                 number: entranceMapTitle(entrance.kind),
                 coordinate: entrance.coordinate,
                 isEntrance: true,
-                entranceKind: entrance.kind
+                entranceKind: entrance.kind,
+                isEditable: false
             )
         }
     }
@@ -69,6 +81,68 @@ struct MapHomeView: View {
         return communities + buildings
     }
 
+    private static func interiorCenter(of ring: [[Double]]) -> CLLocationCoordinate2D? {
+        let points = ring.compactMap { pair -> (Double, Double)? in
+            guard pair.count >= 2, pair[0].isFinite, pair[1].isFinite else { return nil }
+            return (pair[0], pair[1])
+        }
+        guard points.count >= 3 else { return nil }
+        let polygon = Array(points.dropLast(points.first?.0 == points.last?.0 && points.first?.1 == points.last?.1 ? 1 : 0))
+        guard polygon.count >= 3 else { return nil }
+
+        func contains(_ x: Double, _ y: Double) -> Bool {
+            var inside = false
+            var j = polygon.count - 1
+            for i in polygon.indices {
+                let a = polygon[i], b = polygon[j]
+                if ((a.1 > y) != (b.1 > y)) &&
+                    x < (b.0 - a.0) * (y - a.1) / ((b.1 - a.1) == 0 ? 0.000000001 : (b.1 - a.1)) + a.0 {
+                    inside.toggle()
+                }
+                j = i
+            }
+            return inside
+        }
+
+        let minX = polygon.map(\.0).min()!, maxX = polygon.map(\.0).max()!
+        let minY = polygon.map(\.1).min()!, maxY = polygon.map(\.1).max()!
+        let meanY = (minY + maxY) / 2
+        let scaleX = max(cos(meanY * .pi / 180), 0.01)
+
+        func edgeDistance(_ x: Double, _ y: Double) -> Double {
+            var best = Double.greatestFiniteMagnitude
+            for i in polygon.indices {
+                let a = polygon[i], b = polygon[(i + 1) % polygon.count]
+                let ax = a.0 * scaleX, bx = b.0 * scaleX, px = x * scaleX
+                let dx = bx - ax, dy = b.1 - a.1
+                let length = dx * dx + dy * dy
+                let t = length == 0 ? 0 : max(0, min(1, ((px - ax) * dx + (y - a.1) * dy) / length))
+                let ex = px - (ax + t * dx), ey = y - (a.1 + t * dy)
+                best = min(best, ex * ex + ey * ey)
+            }
+            return best
+        }
+
+        var bestPoint: (Double, Double)?
+        var bestDistance = -1.0
+        let columns = 28, rows = 28
+        for row in 0...rows {
+            for column in 0...columns {
+                let x = minX + (maxX - minX) * Double(column) / Double(columns)
+                let y = minY + (maxY - minY) * Double(row) / Double(rows)
+                if contains(x, y) {
+                    let distance = edgeDistance(x, y)
+                    if distance > bestDistance {
+                        bestDistance = distance
+                        bestPoint = (x, y)
+                    }
+                }
+            }
+        }
+        guard let bestPoint else { return nil }
+        return CLLocationCoordinate2D(latitude: bestPoint.1, longitude: bestPoint.0)
+    }
+
     private var pendingBuildings: [DeliveryBuilding] {
         store.buildings.filter { $0.latitude == nil || $0.longitude == nil }
     }
@@ -81,7 +155,13 @@ struct MapHomeView: View {
                     buildings: mapBuildings,
                     polygons: mapPolygons,
                     is3D: $is3D,
-                    resetCameraID: $cameraResetID
+                    resetCameraID: $cameraResetID,
+                    onBuildingTap: { rawID in
+                        guard let id = UUID(uuidString: rawID),
+                              let building = store.buildings.first(where: { $0.id == id }) else { return }
+                        selectedBuildingID = id
+                        editBuildingNumber = building.buildingNumber.filter(\.isNumber)
+                    }
                 )
                 .ignoresSafeArea()
 
@@ -155,6 +235,27 @@ struct MapHomeView: View {
             Button("知道了", role: .cancel) {}
         } message: {
             Text("请在 iPhone 设置中允许骑迹使用位置。")
+        }
+        .alert("编辑楼栋号", isPresented: Binding(
+            get: { selectedBuildingID != nil },
+            set: { if !$0 { selectedBuildingID = nil; editBuildingNumber = "" } }
+        )) {
+            TextField("只输入数字，例如 3", text: $editBuildingNumber)
+                .keyboardType(.numberPad)
+            Button("取消", role: .cancel) {
+                selectedBuildingID = nil
+                editBuildingNumber = ""
+            }
+            Button("保存") {
+                if let id = selectedBuildingID {
+                    let digits = editBuildingNumber.filter(\.isNumber)
+                    store.updateBuildingNumber(buildingID: id, number: digits.isEmpty ? "" : "\(digits)栋")
+                }
+                selectedBuildingID = nil
+                editBuildingNumber = ""
+            }
+        } message: {
+            Text("楼栋号会自动添加“栋”，并显示在楼栋轮廓中心。")
         }
         .sheet(isPresented: $showOfflineMap) {
             let fallback = CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88)
@@ -395,6 +496,7 @@ struct QijiMapView: UIViewRepresentable {
     let polygons: [MapPolygonLabel]
     @Binding var is3D: Bool
     @Binding var resetCameraID: Int
+    let onBuildingTap: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -403,7 +505,7 @@ struct QijiMapView: UIViewRepresentable {
         let camera = CameraOptions(center: initialCenter, zoom: center == nil ? 13 : 16)
         let mapView = MapView(frame: .zero, mapInitOptions: MapInitOptions(cameraOptions: camera))
         context.coordinator.attach(to: mapView)
-        context.coordinator.update(buildings: buildings)
+        context.coordinator.update(buildings: buildings, onBuildingTap: onBuildingTap)
         context.coordinator.update(polygons: polygons)
         return mapView
     }
@@ -412,7 +514,7 @@ struct QijiMapView: UIViewRepresentable {
         context.coordinator.updateCameraIfNeeded(center, on: mapView)
         context.coordinator.updateCameraMode(is3D: is3D, on: mapView)
         context.coordinator.resetCameraIfNeeded(resetCameraID, center: center, is3D: is3D, on: mapView)
-        context.coordinator.update(buildings: buildings)
+        context.coordinator.update(buildings: buildings, onBuildingTap: onBuildingTap)
         context.coordinator.update(polygons: polygons)
     }
 
@@ -490,11 +592,15 @@ struct QijiMapView: UIViewRepresentable {
                 return annotation
             }
         }
-        func update(buildings: [MapBuildingLabel]) {
+        func update(buildings: [MapBuildingLabel], onBuildingTap: @escaping (String) -> Void) {
             guard let annotationManager else { return }
             annotationManager.annotations = buildings.map { item in
                 var annotation = PointAnnotation(coordinate: item.coordinate)
-                annotation.textField = item.number
+                if item.isEditable {
+                    annotation.textField = item.number.isEmpty ? "●" : "●\\n\\(item.number)"
+                } else {
+                    annotation.textField = item.number
+                }
                 annotation.textColor = StyleColor(UIColor.white)
                 let halo: UIColor
                 if item.isEntrance {
@@ -510,7 +616,13 @@ struct QijiMapView: UIViewRepresentable {
                 }
                 annotation.textHaloColor = StyleColor(halo)
                 annotation.textHaloWidth = item.isEntrance ? 3 : 4
-                annotation.textSize = item.isEntrance ? 10 : 13
+                annotation.textSize = item.isEntrance ? 10 : (item.isEditable ? 15 : 13)
+                if item.isEditable {
+                    annotation = annotation.onTapGesture { _ in
+                        onBuildingTap(item.id)
+                        return true
+                    }
+                }
                 return annotation
             }
         }
