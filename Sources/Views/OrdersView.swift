@@ -16,8 +16,7 @@ struct OrdersView: View {
     private let routingService = MixedModeRoutingService()
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
+        ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 5) {
@@ -158,10 +157,9 @@ struct OrdersView: View {
                 }
                 .padding(.horizontal, 17)
                 .padding(.top, 20)
-                .padding(.bottom, 30)
+                .padding(.bottom, 22)
             }
             .background(QijiDesign.canvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
             .onChange(of: locationService.locationUpdateID) { _ in
                 guard waitingForRouteLocation else { return }
                 waitingForRouteLocation = false
@@ -186,7 +184,6 @@ struct OrdersView: View {
             .alert("保存完成", isPresented: $showSaved) {
                 Button("好", role: .cancel) {}
             } message: { Text("新订单已保存在本机。重复订单号会自动跳过。") }
-        }
     }
 
     private var screenshotImportCard: some View {
