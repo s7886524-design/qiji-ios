@@ -139,6 +139,7 @@ final class LocalStore: ObservableObject {
 
         var importedCommunities = 0
         var importedBuildings = 0
+        var processedFeatures = 0
 
         for feature in features {
             guard let properties = feature["properties"] as? [String: Any],
@@ -160,6 +161,7 @@ final class LocalStore: ObservableObject {
 
             if ["community", "residentialcommunity", "小区"].contains(normalizedKind) {
                 guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                processedFeatures += 1
                 if let index = communities.firstIndex(where: { Self.normalized($0.name) == Self.normalized(name) }) {
                     communities[index].boundary = ring
                 } else {
@@ -179,6 +181,7 @@ final class LocalStore: ObservableObject {
                     ?? (properties["name"] as? String)
                     ?? ""
                 guard !communityName.isEmpty, !number.isEmpty else { continue }
+                processedFeatures += 1
 
                 let communityID: UUID
                 if let existing = communities.first(where: { Self.normalized($0.name) == Self.normalized(communityName) }) {
@@ -216,7 +219,7 @@ final class LocalStore: ObservableObject {
             }
         }
 
-        guard importedCommunities + importedBuildings > 0 else {
+        guard processedFeatures > 0 else {
             throw GeoJSONImportError.noSupportedFeatures
         }
         save()
