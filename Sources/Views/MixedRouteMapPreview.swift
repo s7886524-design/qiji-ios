@@ -24,9 +24,11 @@ struct MixedRouteMapPreview: UIViewRepresentable {
     }
 
     final class Coordinator {
+        private weak var mapView: MapView?
         private var lineManager: PolylineAnnotationManager?
 
         func attach(to mapView: MapView) {
+            self.mapView = mapView
             lineManager = mapView.annotations.makePolylineAnnotationManager()
         }
 
@@ -41,6 +43,19 @@ struct MixedRouteMapPreview: UIViewRepresentable {
                 return line
             }
             lineManager.annotations = annotations
+
+            let coordinates = legs.flatMap(\\.coordinates)
+            guard coordinates.count >= 2, let mapView else { return }
+            let referenceCamera = CameraOptions(zoom: 12)
+            if let fittedCamera = try? mapView.mapboxMap.camera(
+                for: coordinates,
+                camera: referenceCamera,
+                coordinatesPadding: UIEdgeInsets(top: 90, left: 44, bottom: 110, right: 44),
+                maxZoom: 15,
+                offset: nil
+            ) {
+                mapView.mapboxMap.setCamera(to: fittedCamera)
+            }
         }
     }
 }
