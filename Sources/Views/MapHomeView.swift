@@ -104,8 +104,8 @@ struct MapHomeView: View {
             return inside
         }
 
-        let minX = polygon.map(\.0).min()!, maxX = polygon.map(\.0).max()!
-        let minY = polygon.map(\.1).min()!, maxY = polygon.map(\.1).max()!
+        let minX = polygon.map { $0.0 }.min()!, maxX = polygon.map { $0.0 }.max()!
+        let minY = polygon.map { $0.1 }.min()!, maxY = polygon.map { $0.1 }.max()!
         let meanY = (minY + maxY) / 2
         let scaleX = max(cos(meanY * .pi / 180), 0.01)
 
