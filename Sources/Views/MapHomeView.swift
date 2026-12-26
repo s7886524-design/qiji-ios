@@ -9,7 +9,7 @@ struct MapBuildingLabel: Identifiable {
     let coordinate: CLLocationCoordinate2D
     let isEntrance: Bool
     let entranceKind: BuildingEntrance.Kind?
-    let isEditable: Bool = false
+    let isEditable: Bool
 }
 
 struct MapPolygonLabel: Identifiable {
