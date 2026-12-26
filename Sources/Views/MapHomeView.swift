@@ -3,7 +3,7 @@ import CoreLocation
 import MapLibre
 import UIKit
 
-private struct MapBuildingLabel: Identifiable {
+struct MapBuildingLabel: Identifiable {
     let id: String
     let number: String
     let coordinate: CLLocationCoordinate2D
@@ -20,20 +20,20 @@ struct MapHomeView: View {
     private let filters = ["全部楼栋", "已定位", "待采集"]
 
     private var mapBuildings: [MapBuildingLabel] {
-        let communities = Dictionary(uniqueKeysWithValues: store.communities.map { ($0.id, $0.name) })
+        guard selectedFilter != "待采集" else { return [] }
         return store.buildings.compactMap { building in
             guard let latitude = building.latitude,
                   let longitude = building.longitude else { return nil }
-            let community = communities[building.communityID] ?? ""
-            let hasCoordinate = building.latitude != nil && building.longitude != nil
-            if selectedFilter == "待采集" && hasCoordinate { return nil }
-            if selectedFilter == "已定位" && !hasCoordinate { return nil }
             return MapBuildingLabel(
                 id: building.id.uuidString,
                 number: building.buildingNumber,
                 coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
             )
         }
+    }
+
+    private var pendingBuildings: [DeliveryBuilding] {
+        store.buildings.filter { $0.latitude == nil || $0.longitude == nil }
     }
 
     var body: some View {
@@ -116,16 +116,51 @@ struct MapHomeView: View {
     }
 
     private var mapSummary: some View {
-        HStack(spacing: 0) {
-            summaryItem(value: "\(store.communities.count)", title: "小区")
-            Divider().frame(height: 34)
-            summaryItem(value: "\(store.buildings.count)", title: "登记楼栋")
-            Divider().frame(height: 34)
-            summaryItem(value: "\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集位置")
-            Spacer(minLength: 8)
-            Image(systemName: "chevron.up")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Color(red: 0.55, green: 0.58, blue: 0.62))
+        VStack(alignment: .leading, spacing: 10) {
+            if selectedFilter == "待采集" {
+                HStack {
+                    Text("待采集楼栋")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Color(red: 0.16, green: 0.18, blue: 0.21))
+                    Spacer()
+                    Text("\\(pendingBuildings.count) 栋")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.86, green: 0.12, blue: 0.16))
+                }
+                if pendingBuildings.isEmpty {
+                    Text("当前没有待采集楼栋")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(pendingBuildings.prefix(4)) { building in
+                        HStack(spacing: 6) {
+                            Circle().fill(Color(red: 0.86, green: 0.12, blue: 0.16)).frame(width: 6, height: 6)
+                            Text("\\(store.communityName(for: building)) · \\(building.buildingNumber)")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Color(red: 0.25, green: 0.28, blue: 0.32))
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    if pendingBuildings.count > 4 {
+                        Text("还有 \\(pendingBuildings.count - 4) 栋待采集，请在「楼栋」页面继续登记位置")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                HStack(spacing: 0) {
+                    summaryItem(value: "\\(store.communities.count)", title: "小区")
+                    Divider().frame(height: 34)
+                    summaryItem(value: "\\(store.buildings.count)", title: "登记楼栋")
+                    Divider().frame(height: 34)
+                    summaryItem(value: "\\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集位置")
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Color(red: 0.55, green: 0.58, blue: 0.62))
+                }
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
