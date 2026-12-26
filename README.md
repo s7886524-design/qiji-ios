@@ -16,7 +16,7 @@
 ## 技术栈
 
 - SwiftUI
-- MapLibre Native for iOS
+- Mapbox Maps SDK for iOS
 - CoreLocation
 - Apple Vision OCR（本地离线识别）
 - 本地 JSON 持久化
@@ -32,3 +32,34 @@ MapLibre 是地图渲染引擎，不是地图数据源。正式地图需要配�
 当前 OCR 按截图中的文字位置排序，提取可能的订单编号，并尝试从每笔订单文本中识别地址、小区、楼栋和房号；识别原文会保留，所有字段都必须由骑手核对。若没有识别出订单编号，仍保留整张截图的 OCR 原文供手动补录。不同配送平台截图版式尚未针对性适配，不能把当前识别结果视为完整自动结构化。订单保存后会按“小区 + 楼栋”建立楼栋停靠点，同一停靠点内仍逐笔显示订单号、房号、收货人和备注；缺少足够楼栋信息时不强行合并，避免把不同地点的同号楼栋混在一起。没有可用楼栋坐标前，不会伪造路线顺序。后续继续完善平台版式解析、订单与已登记楼栋档案关联、入口坐标匹配和基于真实坐标的路线排序。
 
 尚未进行 Xcode 编译验证或 IPA 构建。
+
+## 小区与楼栋轮廓 GeoJSON 导入
+
+在 App「楼栋」页面选择「导入小区 / 楼栋轮廓 GeoJSON」，导入一个 GeoJSON `FeatureCollection`。支持 `Polygon` 和 `MultiPolygon`（使用首个外环）。坐标必须是 WGS84，经度在前、纬度在后；不要直接把 GCJ-02 高德坐标当作 WGS84 导入。
+
+每个 Feature 的 `properties` 约定：
+
+- 小区边界：`kind` 为 `community`，`name` 为小区名称。
+- 楼栋边界：`kind` 为 `building`，`community` 为所属小区名称，`building_number` 为楼栋编号。
+
+示例：
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "kind": "community", "name": "示例小区" },
+      "geometry": { "type": "Polygon", "coordinates": [[[115.88, 28.68], [115.881, 28.68], [115.881, 28.681], [115.88, 28.681], [115.88, 28.68]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "building", "community": "示例小区", "building_number": "1栋" },
+      "geometry": { "type": "Polygon", "coordinates": [[[115.8802, 28.6802], [115.8803, 28.6802], [115.8803, 28.6803], [115.8802, 28.6803], [115.8802, 28.6802]]] }
+    }
+  ]
+}
+```
+
+导入后，小区边界以蓝色显示，楼栋轮廓以橙红色显示；楼栋中心点用于初始标注，轮廓状态标记为「仅有建筑轮廓」，仍需实地核验。示例坐标仅用于格式演示，不代表真实地点。
