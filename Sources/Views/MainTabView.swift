@@ -11,10 +11,10 @@ struct MainTabView: View {
             NavigationStack {
                 Group {
                     switch selectedTab {
-                case 0: MapHomeView()
-                case 1: OrdersView()
-                case 2: BuildingsView()
-                default: RunView(recorder: runRecorder)
+                    case 0: MapHomeView()
+                    case 1: OrdersView()
+                    case 2: BuildingsView()
+                    default: RunView(recorder: runRecorder)
                     }
                 }
                 .id(selectedTab)
