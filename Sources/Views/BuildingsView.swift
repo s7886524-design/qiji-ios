@@ -71,17 +71,25 @@ struct BuildingsView: View {
                                         .padding(.leading, 22)
                                     }
                                     Menu {
-                                        Button("记录步行入口", systemImage: "figure.walk") {
+                                        Button {
                                             beginEntranceCapture(building.id, kind: .pedestrian)
+                                        } label: {
+                                            Label("记录步行入口", systemImage: "figure.walk")
                                         }
-                                        Button("记录车辆入口", systemImage: "car") {
+                                        Button {
                                             beginEntranceCapture(building.id, kind: .vehicle)
+                                        } label: {
+                                            Label("记录车辆入口", systemImage: "car")
                                         }
-                                        Button("记录地库入口", systemImage: "parkingsign.circle") {
+                                        Button {
                                             beginEntranceCapture(building.id, kind: .undergroundGarage)
+                                        } label: {
+                                            Label("记录地库入口", systemImage: "parkingsign.circle")
                                         }
-                                        Button("记录停车点", systemImage: "parkingsign") {
+                                        Button {
                                             beginEntranceCapture(building.id, kind: .parking)
+                                        } label: {
+                                            Label("记录停车点", systemImage: "parkingsign")
                                         }
                                     } label: {
                                         Label("记录入口 / 停车点", systemImage: "mappin.and.ellipse")
