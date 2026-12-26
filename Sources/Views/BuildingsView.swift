@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct BuildingsView: View {
     @StateObject private var store = LocalStore()
@@ -13,6 +14,9 @@ struct BuildingsView: View {
     @State private var buildingNumber = ""
     @State private var showCommunityField = false
     @State private var showBuildingField = false
+    @State private var showGeoJSONImporter = false
+    @State private var importAlert = false
+    @State private var importMessage = ""
 
     var body: some View {
         NavigationStack {
@@ -116,6 +120,14 @@ struct BuildingsView: View {
 
                 Section {
                     Button {
+                        showGeoJSONImporter = true
+                    } label: {
+                        Label("导入小区 / 楼栋轮廓 GeoJSON", systemImage: "square.and.arrow.down")
+                    }
+                    Text("支持 GeoJSON FeatureCollection：小区面使用 kind=community，楼栋面使用 kind=building，并填写 name、community、building_number。坐标顺序为经度、纬度。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button {
                         showCommunityField = true
                     } label: {
                         Label("添加小区", systemImage: "plus")
@@ -133,6 +145,25 @@ struct BuildingsView: View {
             .background(Color(red: 0.96, green: 0.96, blue: 0.96))
             .navigationTitle("楼栋档案")
             .navigationBarTitleDisplayMode(.inline)
+            .fileImporter(isPresented: $showGeoJSONImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
+                do {
+                    let url = try result.get().first
+                    guard let url else { return }
+                    let hasAccess = url.startAccessingSecurityScopedResource()
+                    defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+                    let data = try Data(contentsOf: url)
+                    let counts = try store.importGeoJSON(data)
+                    importMessage = "导入完成：新增小区或边界 \(counts.communities) 个，新增楼栋 \(counts.buildings) 栋。已存在的同名轮廓会更新。"
+                } catch {
+                    importMessage = error.localizedDescription
+                }
+                importAlert = true
+            }
+            .alert("GeoJSON 导入结果", isPresented: $importAlert) {
+                Button("知道了", role: .cancel) {}
+            } message: {
+                Text(importMessage)
+            }
             .onChange(of: locationService.locationUpdateID) { _ in
                 guard let latitude = locationService.latitude,
                       let longitude = locationService.longitude else { return }
