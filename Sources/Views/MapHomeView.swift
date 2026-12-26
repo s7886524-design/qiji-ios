@@ -72,31 +72,52 @@ struct MapHomeView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             QijiMapView(center: area.center, buildings: mapBuildings, polygons: mapPolygons)
                 .ignoresSafeArea()
 
-            VStack(spacing: 10) {
-                header
-                HStack(spacing: 8) {
+            VStack(spacing: 0) {
+                HStack(alignment: .top) {
+                    header
+                    Spacer()
+                    VStack(spacing: 9) {
+                        mapActionButton(symbol: "slider.horizontal.3", fill: .white) { showMapOptions = true }
+                        mapActionButton(symbol: "location.fill", fill: QijiDesign.blue, foreground: .white) { locationService.locateNow() }
+                    }
+                }
+                .padding(.horizontal, 17)
+                .padding(.top, 12)
+
+                Spacer()
+
+                HStack(spacing: 7) {
                     ForEach(filters, id: \.self) { filter in
-                        Button { withAnimation(QijiDesign.spring()) { selectedFilter = filter } } label: {
-                            Text(filter)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(selectedFilter == filter ? .white : QijiDesign.secondaryInk)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .background(selectedFilter == filter ? QijiDesign.ink : .white, in: Capsule())
+                        Button {
+                            withAnimation(QijiDesign.spring(0.36, 0.78)) { selectedFilter = filter }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if selectedFilter == filter {
+                                    Circle().fill(QijiDesign.sky).frame(width: 6, height: 6)
+                                }
+                                Text(filter)
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(selectedFilter == filter ? .white : QijiDesign.ink)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 10)
+                            .background(selectedFilter == filter ? QijiDesign.ink : .white.opacity(0.96), in: Capsule())
                         }
                         .buttonStyle(QijiPressStyle(pressedScale: 0.95))
                     }
-                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 14)
-                Spacer()
+                .padding(.horizontal, 17)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 11)
+
                 mapSummary
+                    .padding(.horizontal, 3)
+                    .padding(.bottom, 6)
             }
-            .padding(.top, 8)
         }
         .onChange(of: locationService.latitude) { latitude in
             guard let latitude, let longitude = locationService.longitude else { return }
@@ -125,90 +146,106 @@ struct MapHomeView: View {
         }
     }
 
+    private func mapActionButton(symbol: String, fill: Color, foreground: Color = QijiDesign.ink, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(foreground)
+                .frame(width: 43, height: 43)
+                .background(fill, in: Circle())
+                .shadow(color: QijiDesign.ink.opacity(0.10), radius: 12, x: 0, y: 4)
+        }
+        .buttonStyle(QijiPressStyle(pressedScale: 0.92))
+    }
+
     private var header: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("骑迹配送地图")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(QijiDesign.ink)
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Q I J I  /  DELIVERY")
+                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .tracking(1.2)
+                .foregroundStyle(QijiDesign.blue)
+            Text("配送地图")
+                .font(.system(size: 25, weight: .bold, design: .rounded))
+                .foregroundStyle(QijiDesign.ink)
+            HStack(spacing: 5) {
+                Circle().fill(QijiDesign.blue).frame(width: 5, height: 5)
                 Text("南昌 · 西湖区")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(QijiDesign.secondaryInk)
             }
-            Spacer()
-            Button { showMapOptions = true } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(QijiDesign.ink)
-                    .frame(width: 40, height: 40)
-                    .background(Color.white, in: Circle())
-            }
-            Button { locationService.locateNow() } label: {
-                Image(systemName: "location.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(QijiDesign.blue, in: Circle())
-            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .qijiCard(radius: 20)
-        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 
     private var mapSummary: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if selectedFilter == "待采集" {
-                HStack {
-                    Text("待采集楼栋")
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(selectedFilter == "待采集" ? "需要补充的位置" : "配送区域概览")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(QijiDesign.ink)
-                    Spacer()
-                    Text("\(pendingBuildings.count) 栋")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.86, green: 0.12, blue: 0.16))
+                    Text(selectedFilter == "待采集" ? "完成楼栋定位后可参与路线规划" : "楼栋数据与入口信息")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(QijiDesign.secondaryInk)
                 }
-                if pendingBuildings.isEmpty {
-                    Text("当前没有待采集楼栋")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(pendingBuildings.prefix(4)) { building in
-                        HStack(spacing: 6) {
-                            Circle().fill(Color(red: 0.86, green: 0.12, blue: 0.16)).frame(width: 6, height: 6)
-                            Text("\(store.communityName(for: building)) · \(building.buildingNumber)")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(QijiDesign.ink)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(QijiDesign.blue)
+            }
+            if selectedFilter == "待采集" {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(pendingBuildings.count)")
+                        .font(.system(size: 31, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(QijiDesign.ink)
+                    Text("栋待采集")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                    Spacer()
+                    if pendingBuildings.isEmpty {
+                        Text("全部完成").font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
                     }
-                    if pendingBuildings.count > 4 {
-                        Text("还有 \(pendingBuildings.count - 4) 栋待采集，请在「楼栋」页面继续登记位置")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
+                }
+                if !pendingBuildings.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 7) {
+                            ForEach(pendingBuildings.prefix(8)) { building in
+                                Text("\(store.communityName(for: building)) · \(building.buildingNumber)")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(QijiDesign.ink)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 7)
+                                    .background(QijiDesign.canvas, in: Capsule())
+                            }
+                        }
                     }
                 }
             } else {
-                HStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
                     summaryItem(value: "\(store.communities.count)", title: "小区")
-                    Divider().frame(height: 34)
+                    Spacer()
                     summaryItem(value: "\(store.buildings.count)", title: "登记楼栋")
-                    Divider().frame(height: 34)
-                    summaryItem(value: "\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集位置")
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.up")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(QijiDesign.secondaryInk)
+                    Spacer()
+                    summaryItem(value: "\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集")
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text("\(store.entrances.count)")
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .foregroundStyle(QijiDesign.ink)
+                        Text("入口点")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(QijiDesign.secondaryInk)
+                    }
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .qijiCard(radius: 22)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 17)
+        .padding(.vertical, 15)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).stroke(.white.opacity(0.8), lineWidth: 1))
+        .shadow(color: QijiDesign.ink.opacity(0.13), radius: 22, x: 0, y: 7)
+        .padding(.horizontal, 11)
     }
 
     private func summaryItem(value: String, title: String) -> some View {
