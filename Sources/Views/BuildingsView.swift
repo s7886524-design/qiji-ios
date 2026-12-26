@@ -287,6 +287,7 @@ struct BuildingsView: View {
                         .frame(maxWidth: .infinity).frame(height: 32)
                         .background(QijiDesign.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
                 }
+                .buttonStyle(QijiPressStyle())
                 Menu {
                     Button { beginEntranceCapture(building.id, kind: .pedestrian) } label: { Label("步行入口", systemImage: "figure.walk") }
                     Button { beginEntranceCapture(building.id, kind: .vehicle) } label: { Label("车辆入口", systemImage: "car") }
