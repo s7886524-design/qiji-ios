@@ -4,6 +4,8 @@ struct BuildingsView: View {
     @StateObject private var store = LocalStore()
     @StateObject private var locationService = LocationService()
     @State private var pendingBuildingID: UUID?
+    @State private var pendingEntranceBuildingID: UUID?
+    @State private var pendingEntranceKind: BuildingEntrance.Kind?
     @State private var showLocationError = false
     @State private var communityName = ""
     @State private var selectedCommunityID: UUID?
@@ -44,13 +46,48 @@ struct BuildingsView: View {
                                             .foregroundStyle(.secondary)
                                         Spacer()
                                         Button {
+                                            pendingEntranceBuildingID = nil
+                                            pendingEntranceKind = nil
                                             pendingBuildingID = building.id
                                             locationService.locateNow()
                                         } label: {
-                                            Label("采集当前位置", systemImage: "location")
+                                            Label("采集楼栋", systemImage: "location")
                                                 .font(.caption)
                                         }
                                     }
+                                    let buildingEntrances = store.entrances.filter { $0.buildingID == building.id }
+                                    ForEach(buildingEntrances) { entrance in
+                                        HStack(spacing: 7) {
+                                            Image(systemName: entranceSymbol(entrance.kind))
+                                                .foregroundStyle(Color(red: 0.86, green: 0.12, blue: 0.16))
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(entrance.name)
+                                                    .font(.caption.weight(.medium))
+                                                Text(String(format: "%.5f, %.5f", entrance.latitude, entrance.longitude))
+                                                    .font(.system(size: 10, design: .monospaced))
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        .padding(.leading, 22)
+                                    }
+                                    Menu {
+                                        Button("记录步行入口", systemImage: "figure.walk") {
+                                            beginEntranceCapture(building.id, kind: .pedestrian)
+                                        }
+                                        Button("记录车辆入口", systemImage: "car") {
+                                            beginEntranceCapture(building.id, kind: .vehicle)
+                                        }
+                                        Button("记录地库入口", systemImage: "parkingsign.circle") {
+                                            beginEntranceCapture(building.id, kind: .undergroundGarage)
+                                        }
+                                        Button("记录停车点", systemImage: "parkingsign") {
+                                            beginEntranceCapture(building.id, kind: .parking)
+                                        }
+                                    } label: {
+                                        Label("记录入口 / 停车点", systemImage: "mappin.and.ellipse")
+                                            .font(.caption)
+                                    }
+                                    .padding(.leading, 22)
                                 }
                                 .padding(.vertical, 5)
                             }
@@ -81,15 +118,32 @@ struct BuildingsView: View {
             .navigationTitle("楼栋档案")
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: locationService.locationUpdateID) { _ in
-                guard let buildingID = pendingBuildingID,
-                      let latitude = locationService.latitude,
+                guard let latitude = locationService.latitude,
                       let longitude = locationService.longitude else { return }
-                store.updateBuildingCoordinate(buildingID: buildingID, latitude: latitude, longitude: longitude)
-                pendingBuildingID = nil
+
+                if let buildingID = pendingEntranceBuildingID,
+                   let kind = pendingEntranceKind {
+                    store.addEntrance(
+                        buildingID: buildingID,
+                        name: entranceName(kind),
+                        kind: kind,
+                        coordinate: (latitude, longitude)
+                    )
+                    pendingEntranceBuildingID = nil
+                    pendingEntranceKind = nil
+                    return
+                }
+
+                if let buildingID = pendingBuildingID {
+                    store.updateBuildingCoordinate(buildingID: buildingID, latitude: latitude, longitude: longitude)
+                    pendingBuildingID = nil
+                }
             }
             .onChange(of: locationService.authorizationDenied) { denied in
                 if denied {
                     pendingBuildingID = nil
+                    pendingEntranceBuildingID = nil
+                    pendingEntranceKind = nil
                     showLocationError = true
                 }
             }
@@ -123,6 +177,31 @@ struct BuildingsView: View {
                     buildingNumber = ""
                 }
             }
+        }
+    }
+
+    private func beginEntranceCapture(_ buildingID: UUID, kind: BuildingEntrance.Kind) {
+        pendingBuildingID = nil
+        pendingEntranceBuildingID = buildingID
+        pendingEntranceKind = kind
+        locationService.locateNow()
+    }
+
+    private func entranceName(_ kind: BuildingEntrance.Kind) -> String {
+        switch kind {
+        case .pedestrian: return "步行入口"
+        case .vehicle: return "车辆入口"
+        case .undergroundGarage: return "地库入口"
+        case .parking: return "停车点"
+        }
+    }
+
+    private func entranceSymbol(_ kind: BuildingEntrance.Kind) -> String {
+        switch kind {
+        case .pedestrian: return "figure.walk"
+        case .vehicle: return "car"
+        case .undergroundGarage: return "parkingsign.circle"
+        case .parking: return "parkingsign"
         }
     }
 
