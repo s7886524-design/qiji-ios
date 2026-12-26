@@ -20,131 +20,131 @@ struct BuildingsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    if store.communities.isEmpty {
-                        Text("先添加一个小区，再登记其中的楼栋。")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(store.communities) { community in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(community.name).font(.headline)
-                            let items = store.buildings.filter { $0.communityID == community.id }
-                            Text("\(items.count) 栋已登记")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            ForEach(items) { building in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack {
-                                        Image(systemName: "building.2")
-                                        Text(building.buildingNumber)
-                                        Spacer()
-                                        Text(statusText(building.verification))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(building.latitude != nil && building.longitude != nil
-                                                 ? "已保存楼栋坐标 · \(statusText(building.verification))"
-                                                 : "尚未采集坐标")
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                            if let latitude = building.latitude, let longitude = building.longitude {
-                                                Text(String(format: "%.6f, %.6f", latitude, longitude))
-                                                    .font(.system(size: 10, design: .monospaced))
-                                                    .foregroundStyle(.tertiary)
-                                            }
-                                        }
-                                        Spacer()
-                                        Button {
-                                            pendingEntranceBuildingID = nil
-                                            pendingEntranceKind = nil
-                                            pendingBuildingID = building.id
-                                            locationService.locateNow()
-                                        } label: {
-                                            Label(building.latitude != nil ? "重新校准" : "采集楼栋", systemImage: "location")
-                                                .font(.caption)
-                                        }
-                                    }
-                                    let buildingEntrances = store.entrances.filter { $0.buildingID == building.id }
-                                    ForEach(buildingEntrances) { entrance in
-                                        HStack(spacing: 7) {
-                                            Image(systemName: entranceSymbol(entrance.kind))
-                                                .foregroundStyle(Color(red: 0.86, green: 0.12, blue: 0.16))
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(entrance.name)
-                                                    .font(.caption.weight(.medium))
-                                                Text(String(format: "%.5f, %.5f", entrance.latitude, entrance.longitude))
-                                                    .font(.system(size: 10, design: .monospaced))
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        .padding(.leading, 22)
-                                    }
-                                    Menu {
-                                        Button {
-                                            beginEntranceCapture(building.id, kind: .pedestrian)
-                                        } label: {
-                                            Label("记录步行入口", systemImage: "figure.walk")
-                                        }
-                                        Button {
-                                            beginEntranceCapture(building.id, kind: .vehicle)
-                                        } label: {
-                                            Label("记录车辆入口", systemImage: "car")
-                                        }
-                                        Button {
-                                            beginEntranceCapture(building.id, kind: .undergroundGarage)
-                                        } label: {
-                                            Label("记录地库入口", systemImage: "parkingsign.circle")
-                                        }
-                                        Button {
-                                            beginEntranceCapture(building.id, kind: .parking)
-                                        } label: {
-                                            Label("记录停车点", systemImage: "parkingsign")
-                                        }
-                                    } label: {
-                                        Label("记录入口 / 停车点", systemImage: "mappin.and.ellipse")
-                                            .font(.caption)
-                                    }
-                                    .padding(.leading, 22)
-                                }
-                                .padding(.vertical, 5)
-                            }
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 22) {
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("DELIVERY DATABASE")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .tracking(1.5)
+                                .foregroundStyle(QijiDesign.blue)
+                            Text("楼栋档案")
+                                .font(.system(size: 29, weight: .bold, design: .rounded))
+                                .foregroundStyle(QijiDesign.ink)
+                            Text("管理小区、楼栋位置与配送入口")
+                                .font(.system(size: 13))
+                                .foregroundStyle(QijiDesign.secondaryInk)
                         }
-                        .padding(.vertical, 4)
+                        Spacer()
+                        Button { showGeoJSONImporter = true } label: {
+                            Image(systemName: "square.and.arrow.down")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(QijiDesign.ink)
+                                .frame(width: 46, height: 46)
+                                .background(.white, in: Circle())
+                        }
+                        .buttonStyle(QijiPressStyle())
                     }
-                } header: {
-                    Text("小区与楼栋")
-                }
 
-                Section {
-                    Button {
-                        showGeoJSONImporter = true
-                    } label: {
-                        Label("导入小区 / 楼栋轮廓 GeoJSON", systemImage: "square.and.arrow.down")
+                    HStack(spacing: 0) {
+                        archiveMetric("\(store.communities.count)", label: "小区")
+                        Rectangle().fill(QijiDesign.ink.opacity(0.08)).frame(width: 1, height: 34)
+                        archiveMetric("\(store.buildings.count)", label: "登记楼栋")
+                        Rectangle().fill(QijiDesign.ink.opacity(0.08)).frame(width: 1, height: 34)
+                        archiveMetric("\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", label: "已定位")
                     }
-                    Text("支持 GeoJSON FeatureCollection：小区面使用 kind=community，楼栋面使用 kind=building，并填写 name、community、building_number。坐标顺序为经度、纬度。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button {
-                        showCommunityField = true
-                    } label: {
-                        Label("添加小区", systemImage: "plus")
+                    .padding(.vertical, 18)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+
+                    HStack(spacing: 10) {
+                        Button { showCommunityField = true } label: {
+                            Label("新建小区", systemImage: "plus")
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 48)
+                                .foregroundStyle(.white)
+                                .background(QijiDesign.ink, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        }
+                        .buttonStyle(QijiPressStyle())
+                        Button { showBuildingField = true } label: {
+                            Label("添加楼栋", systemImage: "building.2")
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 48)
+                                .foregroundStyle(QijiDesign.ink)
+                                .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        }
+                        .buttonStyle(QijiPressStyle())
+                        .disabled(store.communities.isEmpty)
                     }
-                    Button {
-                        showBuildingField = true
-                    } label: {
-                        Label("给小区添加楼栋", systemImage: "building.2.crop.circle")
+
+                    HStack {
+                        Text("我的配送区域")
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundStyle(QijiDesign.ink)
+                        Spacer()
+                        Text("\(store.communities.count) 个小区")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(QijiDesign.secondaryInk)
                     }
-                    .disabled(store.communities.isEmpty)
+
+                    if store.communities.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "building.2.crop.circle")
+                                .font(.system(size: 34, weight: .light))
+                                .foregroundStyle(QijiDesign.blue)
+                            Text("从常配送的小区开始")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(QijiDesign.ink)
+                            Text("添加小区后，可以登记楼栋中心、步行入口、车行入口和停车点。")
+                                .font(.system(size: 12))
+                                .foregroundStyle(QijiDesign.secondaryInk)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 34)
+                        .padding(.horizontal, 22)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    } else {
+                        ForEach(store.communities) { community in
+                            communitySection(community)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("数据导入")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(QijiDesign.ink)
+                        Button { showGeoJSONImporter = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "map")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(QijiDesign.blue)
+                                    .frame(width: 40, height: 40)
+                                    .background(QijiDesign.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("导入小区 / 楼栋轮廓")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(QijiDesign.ink)
+                                    Text("GeoJSON · WGS84 坐标")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(QijiDesign.secondaryInk)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(QijiDesign.secondaryInk)
+                            }
+                            .padding(13)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                        }
+                        .buttonStyle(QijiPressStyle())
+                    }
                 }
+                .padding(.horizontal, 17)
+                .padding(.top, 20)
+                .padding(.bottom, 28)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Color(red: 0.96, green: 0.96, blue: 0.96))
-            .navigationTitle("楼栋档案")
-            .navigationBarTitleDisplayMode(.inline)
+            .background(QijiDesign.canvas.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
             .fileImporter(isPresented: $showGeoJSONImporter, allowedContentTypes: [.json, UTType(filenameExtension: "geojson") ?? .json], allowsMultipleSelection: false) { result in
                 do {
                     let url = try result.get().first
@@ -154,22 +154,15 @@ struct BuildingsView: View {
                     let data = try Data(contentsOf: url)
                     let counts = try store.importGeoJSON(data)
                     importMessage = "导入完成：新增小区或边界 \(counts.communities) 个，新增楼栋 \(counts.buildings) 栋。已存在的同名轮廓会更新。"
-                } catch {
-                    importMessage = error.localizedDescription
-                }
+                } catch { importMessage = error.localizedDescription }
                 importAlert = true
             }
             .alert("GeoJSON 导入结果", isPresented: $importAlert) {
                 Button("知道了", role: .cancel) {}
-            } message: {
-                Text(importMessage)
-            }
+            } message: { Text(importMessage) }
             .onChange(of: locationService.locationUpdateID) { _ in
-                guard let latitude = locationService.latitude,
-                      let longitude = locationService.longitude else { return }
-
-                if let buildingID = pendingEntranceBuildingID,
-                   let kind = pendingEntranceKind {
+                guard let latitude = locationService.latitude, let longitude = locationService.longitude else { return }
+                if let buildingID = pendingEntranceBuildingID, let kind = pendingEntranceKind {
                     guard let accuracy = locationService.horizontalAccuracy, accuracy <= 35 else {
                         pendingEntranceBuildingID = nil
                         pendingEntranceKind = nil
@@ -177,21 +170,15 @@ struct BuildingsView: View {
                         showLocationError = true
                         return
                     }
-                    store.addEntrance(
-                        buildingID: buildingID,
-                        name: entranceName(kind),
-                        kind: kind,
-                        coordinate: (latitude, longitude)
-                    )
+                    store.addEntrance(buildingID: buildingID, name: entranceName(kind), kind: kind, coordinate: (latitude, longitude))
                     pendingEntranceBuildingID = nil
                     pendingEntranceKind = nil
                     return
                 }
-
                 if let buildingID = pendingBuildingID {
                     guard let accuracy = locationService.horizontalAccuracy, accuracy <= 35 else {
                         pendingBuildingID = nil
-                        locationErrorMessage = "当前 GPS 精度不足（需要 35 米以内）。楼栋位置偏差通常来自定位漂移，请在楼栋旁空旷处等待定位稳定，再点“重新校准”。"
+                        locationErrorMessage = "当前 GPS 精度不足（需要 35 米以内）。请在楼栋旁等待定位稳定后再采集。"
                         showLocationError = true
                         return
                     }
@@ -210,16 +197,11 @@ struct BuildingsView: View {
             }
             .alert("定位不可用", isPresented: $showLocationError) {
                 Button("知道了", role: .cancel) {}
-            } message: {
-                Text(locationErrorMessage)
-            }
+            } message: { Text(locationErrorMessage) }
             .alert("添加小区", isPresented: $showCommunityField) {
                 TextField("小区名称", text: $communityName)
                 Button("取消", role: .cancel) { communityName = "" }
-                Button("保存") {
-                    store.addCommunity(name: communityName)
-                    communityName = ""
-                }
+                Button("保存") { store.addCommunity(name: communityName); communityName = "" }
             }
             .confirmationDialog("选择所属小区", isPresented: $showBuildingField, titleVisibility: .visible) {
                 ForEach(store.communities) { community in
@@ -239,6 +221,97 @@ struct BuildingsView: View {
                 }
             }
         }
+    }
+
+    private func archiveMetric(_ value: String, label: String) -> some View {
+        VStack(spacing: 5) {
+            Text(value).font(.system(size: 22, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(QijiDesign.ink)
+            Text(label).font(.system(size: 10, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func communitySection(_ community: ResidentialCommunity) -> some View {
+        let items = store.buildings.filter { $0.communityID == community.id }
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(community.name).font(.system(size: 16, weight: .bold)).foregroundStyle(QijiDesign.ink)
+                    Text("\(items.count) 栋楼 · \(items.filter { $0.latitude != nil }.count) 栋已定位")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(QijiDesign.blue)
+            }
+            if items.isEmpty {
+                Text("还没有登记楼栋")
+                    .font(.system(size: 12)).foregroundStyle(QijiDesign.secondaryInk)
+                    .padding(.vertical, 5)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)], spacing: 9) {
+                    ForEach(items) { building in
+                        buildingTile(building)
+                    }
+                }
+            }
+        }
+        .padding(15)
+        .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+    }
+
+    private func buildingTile(_ building: DeliveryBuilding) -> some View {
+        let entrances = store.entrances.filter { $0.buildingID == building.id }
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top) {
+                Image(systemName: "building.2.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(QijiDesign.blue)
+                Spacer()
+                Circle().fill(building.latitude != nil ? Color.green : QijiDesign.orange).frame(width: 7, height: 7)
+            }
+            Text(building.buildingNumber)
+                .font(.system(size: 19, weight: .bold, design: .rounded))
+                .foregroundStyle(QijiDesign.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(statusText(building.verification))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(QijiDesign.secondaryInk)
+            HStack(spacing: 5) {
+                Button {
+                    pendingEntranceBuildingID = nil
+                    pendingEntranceKind = nil
+                    pendingBuildingID = building.id
+                    locationService.locateNow()
+                } label: {
+                    Image(systemName: building.latitude == nil ? "location" : "scope")
+                        .frame(maxWidth: .infinity).frame(height: 32)
+                        .background(QijiDesign.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
+                }
+                Menu {
+                    Button { beginEntranceCapture(building.id, kind: .pedestrian) } label: { Label("步行入口", systemImage: "figure.walk") }
+                    Button { beginEntranceCapture(building.id, kind: .vehicle) } label: { Label("车辆入口", systemImage: "car") }
+                    Button { beginEntranceCapture(building.id, kind: .undergroundGarage) } label: { Label("地库入口", systemImage: "parkingsign.circle") }
+                    Button { beginEntranceCapture(building.id, kind: .parking) } label: { Label("停车点", systemImage: "parkingsign") }
+                } label: {
+                    Image(systemName: "mappin.and.ellipse")
+                        .frame(maxWidth: .infinity).frame(height: 32)
+                        .background(QijiDesign.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
+                }
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(QijiDesign.ink)
+            if !entrances.isEmpty {
+                Text("\(entrances.count) 个入口 / 停车点")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(QijiDesign.secondaryInk)
+            }
+        }
+        .padding(12)
+        .background(QijiDesign.canvas.opacity(0.72), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(QijiDesign.ink.opacity(0.035), lineWidth: 1))
     }
 
     private func beginEntranceCapture(_ buildingID: UUID, kind: BuildingEntrance.Kind) {
