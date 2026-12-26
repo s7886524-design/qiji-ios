@@ -8,17 +8,20 @@ struct MainTabView: View {
         ZStack {
             QijiDesign.canvas.ignoresSafeArea()
 
-            Group {
-                switch selectedTab {
+            NavigationStack {
+                Group {
+                    switch selectedTab {
                 case 0: MapHomeView()
                 case 1: OrdersView()
                 case 2: BuildingsView()
                 default: RunView(recorder: runRecorder)
+                    }
                 }
+                .id(selectedTab)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .id(selectedTab)
-            .transition(.opacity.combined(with: .move(edge: .bottom)))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .toolbar(.hidden, for: .navigationBar)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: 5) {
