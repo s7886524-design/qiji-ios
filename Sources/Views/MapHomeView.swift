@@ -146,7 +146,7 @@ struct MapHomeView: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Color(red: 0.16, green: 0.18, blue: 0.21))
                     Spacer()
-                    Text("\\(pendingBuildings.count) 栋")
+                    Text("\(pendingBuildings.count) 栋")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Color(red: 0.86, green: 0.12, blue: 0.16))
                 }
@@ -158,7 +158,7 @@ struct MapHomeView: View {
                     ForEach(pendingBuildings.prefix(4)) { building in
                         HStack(spacing: 6) {
                             Circle().fill(Color(red: 0.86, green: 0.12, blue: 0.16)).frame(width: 6, height: 6)
-                            Text("\\(store.communityName(for: building)) · \\(building.buildingNumber)")
+                            Text("\(store.communityName(for: building)) · \(building.buildingNumber)")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(Color(red: 0.25, green: 0.28, blue: 0.32))
                                 .lineLimit(1)
@@ -166,18 +166,18 @@ struct MapHomeView: View {
                         }
                     }
                     if pendingBuildings.count > 4 {
-                        Text("还有 \\(pendingBuildings.count - 4) 栋待采集，请在「楼栋」页面继续登记位置")
+                        Text("还有 \(pendingBuildings.count - 4) 栋待采集，请在「楼栋」页面继续登记位置")
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }
                 }
             } else {
                 HStack(spacing: 0) {
-                    summaryItem(value: "\\(store.communities.count)", title: "小区")
+                    summaryItem(value: "\(store.communities.count)", title: "小区")
                     Divider().frame(height: 34)
-                    summaryItem(value: "\\(store.buildings.count)", title: "登记楼栋")
+                    summaryItem(value: "\(store.buildings.count)", title: "登记楼栋")
                     Divider().frame(height: 34)
-                    summaryItem(value: "\\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集位置")
+                    summaryItem(value: "\(store.buildings.filter { $0.latitude != nil && $0.longitude != nil }.count)", title: "已采集位置")
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.up")
                         .font(.system(size: 12, weight: .bold))
