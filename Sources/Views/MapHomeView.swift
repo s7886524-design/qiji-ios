@@ -7,6 +7,8 @@ struct MapBuildingLabel: Identifiable {
     let id: String
     let number: String
     let coordinate: CLLocationCoordinate2D
+    let isEntrance: Bool
+    let entranceKind: BuildingEntrance.Kind?
 }
 
 struct MapHomeView: View {
@@ -29,7 +31,18 @@ struct MapHomeView: View {
             return MapBuildingLabel(
                 id: building.id.uuidString,
                 number: building.buildingNumber,
-                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                isEntrance: false,
+                entranceKind: nil
+            )
+        } + store.entrances.compactMap { entrance in
+            guard store.buildings.contains(where: { $0.id == entrance.buildingID }) else { return nil }
+            return MapBuildingLabel(
+                id: entrance.id.uuidString,
+                number: entranceMapTitle(entrance.kind),
+                coordinate: entrance.coordinate,
+                isEntrance: true,
+                entranceKind: entrance.kind
             )
         }
     }
@@ -187,6 +200,15 @@ struct MapHomeView: View {
         }
         .frame(minWidth: 68, alignment: .leading)
     }
+
+    private func entranceMapTitle(_ kind: BuildingEntrance.Kind) -> String {
+        switch kind {
+        case .pedestrian: return "步行口"
+        case .vehicle: return "车行口"
+        case .undergroundGarage: return "地库"
+        case .parking: return "停车"
+        }
+    }
 }
 
 struct QijiMapView: UIViewRepresentable {
@@ -227,9 +249,21 @@ struct QijiMapView: UIViewRepresentable {
                 var annotation = PointAnnotation(coordinate: item.coordinate)
                 annotation.textField = item.number
                 annotation.textColor = StyleColor(UIColor.white)
-                annotation.textHaloColor = StyleColor(UIColor(red: 0.86, green: 0.12, blue: 0.16, alpha: 1))
-                annotation.textHaloWidth = 4
-                annotation.textSize = 13
+                let halo: UIColor
+                if item.isEntrance {
+                    switch item.entranceKind {
+                    case .pedestrian: halo = .systemGreen
+                    case .vehicle: halo = .systemBlue
+                    case .undergroundGarage: halo = .systemPurple
+                    case .parking: halo = .systemOrange
+                    case .none: halo = .darkGray
+                    }
+                } else {
+                    halo = UIColor(red: 0.86, green: 0.12, blue: 0.16, alpha: 1)
+                }
+                annotation.textHaloColor = StyleColor(halo)
+                annotation.textHaloWidth = item.isEntrance ? 3 : 4
+                annotation.textSize = item.isEntrance ? 10 : 13
                 annotation.textAllowOverlap = true
                 return annotation
             }
