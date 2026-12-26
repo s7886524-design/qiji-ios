@@ -34,17 +34,29 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Configure Mapbox SDK download credentials
+        env:
+          MAPBOX_DOWNLOADS_TOKEN: ${{ secrets.MAPBOX_DOWNLOADS_TOKEN }}
+        run: |
+          test -n "$MAPBOX_DOWNLOADS_TOKEN" || { echo "Missing MAPBOX_DOWNLOADS_TOKEN repository secret"; exit 1; }
+          printf 'machine api.mapbox.com\nlogin mapbox\npassword %s\n' "$MAPBOX_DOWNLOADS_TOKEN" > ~/.netrc
+          chmod 600 ~/.netrc
+
       - name: Resolve packages
         run: xcodebuild -resolvePackageDependencies -project Qiji.xcodeproj -scheme Qiji
 
       - name: Build unsigned iOS app
+        env:
+          MAPBOX_PUBLIC_TOKEN: ${{ secrets.MAPBOX_PUBLIC_TOKEN }}
         run: |
+          test -n "$MAPBOX_PUBLIC_TOKEN" || { echo "Missing MAPBOX_PUBLIC_TOKEN repository secret"; exit 1; }
           xcodebuild \
             -project Qiji.xcodeproj \
             -scheme Qiji \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
+            MAPBOX_PUBLIC_TOKEN="$MAPBOX_PUBLIC_TOKEN" \
             CODE_SIGNING_ALLOWED=NO \
             build
 
