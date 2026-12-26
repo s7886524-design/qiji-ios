@@ -188,10 +188,6 @@ struct MapHomeView: View {
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(QijiDesign.secondaryInk)
                 }
-                Spacer()
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(QijiDesign.blue)
             }
             if selectedFilter == "待采集" {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -284,9 +280,7 @@ struct QijiMapView: UIViewRepresentable {
     }
 
     func updateUIView(_ mapView: MapView, context: Context) {
-        if let center {
-            mapView.mapboxMap.setCamera(to: CameraOptions(center: center, zoom: 16))
-        }
+        context.coordinator.updateCameraIfNeeded(center, on: mapView)
         context.coordinator.update(buildings: buildings)
         context.coordinator.update(polygons: polygons)
     }
@@ -294,6 +288,18 @@ struct QijiMapView: UIViewRepresentable {
     final class Coordinator {
         private var annotationManager: PointAnnotationManager?
         private var polygonManager: PolygonAnnotationManager?
+        private var lastCameraCenter: CLLocationCoordinate2D?
+
+        func updateCameraIfNeeded(_ center: CLLocationCoordinate2D?, on mapView: MapView) {
+            guard let center else { return }
+            if let previous = lastCameraCenter,
+               abs(previous.latitude - center.latitude) < 0.000001,
+               abs(previous.longitude - center.longitude) < 0.000001 {
+                return
+            }
+            lastCameraCenter = center
+            mapView.mapboxMap.setCamera(to: CameraOptions(center: center, zoom: 16))
+        }
 
         func attach(to mapView: MapView) {
             mapView.location.options.puckType = .puck2D()
