@@ -36,15 +36,14 @@ enum OrderOCRService {
     }
 
     private static func parse(lines: [String]) -> [DeliveryOrder] {
-        // 单号长度不固定，也不限定 S 前缀；只提取同时含字母和数字的候选编号。
+        // 只保留订单号和完整收货地址，不解析收件人、电话、楼栋、房号或备注。
         let pattern = #"(?i)(?<![A-Z0-9])[A-Z][A-Z0-9-]*(?![A-Z0-9])"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
 
         var found: [(number: String, lineIndex: Int)] = []
         for (index, line) in lines.enumerated() {
             let nsLine = line as NSString
-            let matches = regex.matches(in: line, range: NSRange(location: 0, length: nsLine.length))
-            for match in matches {
+            for match in regex.matches(in: line, range: NSRange(location: 0, length: nsLine.length)) {
                 let candidate = nsLine.substring(with: match.range).trimmingCharacters(in: .punctuationCharacters)
                 guard candidate.rangeOfCharacter(from: .letters) != nil,
                       candidate.rangeOfCharacter(from: .decimalDigits) != nil,
@@ -53,30 +52,13 @@ enum OrderOCRService {
             }
         }
 
-        guard !found.isEmpty else {
-            let text = lines.joined(separator: "\n")
-            return text.isEmpty ? [] : [DeliveryOrder(orderNumber: "", rawText: text)]
-        }
-
-        return found.enumerated().map { position, item in
+        return found.enumerated().compactMap { position, item in
             let nextStart = position + 1 < found.count ? found[position + 1].lineIndex : lines.count
             let end = max(item.lineIndex + 1, nextStart)
-            let segmentLines = Array(lines[item.lineIndex..<min(end, lines.count)])
-            let rawText = segmentLines.joined(separator: "\n")
-            let address = segmentLines.first(where: isLikelyAddress) ?? ""
-            let community = captureFirstGroup(#"([^，,。；;]{2,24}(?:小区|花园|家园|公寓|苑|府|城))"#, in: rawText)
-            let building = captureFirstGroup(#"([0-9一二三四五六七八九十百]+\s*(?:号楼|栋|幢|座))"#, in: rawText)
-            let room = captureFirstGroup(#"([0-9一二三四五六七八九十百]+\s*单元\s*[0-9一二三四五六七八九十百]+\s*(?:室|号))|([0-9一二三四五六七八九十百]+\s*室)"#, in: rawText)
-
-            return DeliveryOrder(
-                orderNumber: item.number,
-                address: address,
-                community: community,
-                building: building,
-                room: room,
-                rawText: rawText,
-                needsReview: true
-            )
+            let segment = Array(lines[item.lineIndex..<min(end, lines.count)])
+            let address = segment.first(where: isLikelyAddress) ?? segment.first(where: { $0.rangeOfCharacter(from: .decimalDigits) != nil && $0.count >= 8 }) ?? ""
+            guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return DeliveryOrder(orderNumber: item.number, address: address, needsReview: false)
         }
     }
 
