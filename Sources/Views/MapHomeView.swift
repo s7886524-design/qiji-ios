@@ -1,6 +1,6 @@
 import SwiftUI
 import CoreLocation
-import MapLibre
+import MapboxMaps
 import UIKit
 
 struct MapBuildingLabel: Identifiable {
@@ -185,90 +185,46 @@ struct QijiMapView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeUIView(context: Context) -> MLNMapView {
-        let styleURL = Bundle.main.url(forResource: "nanchang-osm-style", withExtension: "json")
-        let mapView = MLNMapView(frame: .zero, styleURL: styleURL)
-        mapView.delegate = context.coordinator
-        mapView.logoView.isHidden = false
-        mapView.attributionButton.isHidden = false
-        mapView.showsUserLocation = true
-        mapView.setCenter(
-            center ?? CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88),
-            zoomLevel: center == nil ? 13 : 16,
-            animated: false
-        )
-        context.coordinator.update(buildings: buildings, on: mapView)
+    func makeUIView(context: Context) -> MapView {
+        let initialCenter = center ?? CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88)
+        let camera = CameraOptions(center: initialCenter, zoom: center == nil ? 13 : 16)
+        let mapView = MapView(frame: .zero, mapInitOptions: MapInitOptions(cameraOptions: camera))
+        context.coordinator.attach(to: mapView)
+        context.coordinator.update(buildings: buildings)
         return mapView
     }
 
-    func updateUIView(_ mapView: MLNMapView, context: Context) {
+    func updateUIView(_ mapView: MapView, context: Context) {
         if let center {
-            mapView.setCenter(center, zoomLevel: 16, animated: true)
+            mapView.mapboxMap.setCamera(to: CameraOptions(center: center, zoom: 16))
         }
-        context.coordinator.update(buildings: buildings, on: mapView)
+        context.coordinator.update(buildings: buildings)
     }
 
-    final class Coordinator: NSObject, MLNMapViewDelegate {
-        private var currentIDs = Set<String>()
+    final class Coordinator {
+        private weak var mapView: MapView?
+        private var annotationManager: PointAnnotationManager?
+        private var lastCenter: CLLocationCoordinate2D?
 
-        func update(buildings: [MapBuildingLabel], on mapView: MLNMapView) {
-            let incomingIDs = Set(buildings.map(\.id))
-            if incomingIDs == currentIDs { return }
-            let old = mapView.annotations?.filter { $0 is BuildingNumberAnnotation } ?? []
-            if !old.isEmpty { mapView.removeAnnotations(old) }
-            let annotations = buildings.map { item -> BuildingNumberAnnotation in
-                let annotation = BuildingNumberAnnotation()
-                annotation.coordinate = item.coordinate
-                annotation.title = item.number
-                annotation.buildingID = item.id
+        func attach(to mapView: MapView) {
+            self.mapView = mapView
+            annotationManager = mapView.annotations.makePointAnnotationManager()
+            annotationManager?.iconAllowOverlap = true
+            annotationManager?.textAllowOverlap = true
+        }
+
+        func update(buildings: [MapBuildingLabel]) {
+            guard let annotationManager else { return }
+            annotationManager.annotations = buildings.map { item in
+                var annotation = PointAnnotation(id: item.id, coordinate: item.coordinate)
+                annotation.textField = item.number
+                annotation.textColor = StyleColor(UIColor.white)
+                annotation.textHaloColor = StyleColor(UIColor(red: 0.86, green: 0.12, blue: 0.16, alpha: 1))
+                annotation.textHaloWidth = 4
+                annotation.textSize = 13
+                annotation.textAllowOverlap = true
                 return annotation
             }
-            if !annotations.isEmpty { mapView.addAnnotations(annotations) }
-            currentIDs = incomingIDs
-        }
-
-        func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
-            guard let building = annotation as? BuildingNumberAnnotation else { return nil }
-            let reuseID = "qiji-building-number"
-            let view = (mapView.dequeueReusableAnnotationView(withIdentifier: reuseID) as? BuildingNumberBadgeView)
-                ?? BuildingNumberBadgeView(annotation: building, reuseIdentifier: reuseID)
-            view.annotation = building
-            view.setNumber(building.title ?? "")
-            return view
         }
     }
-}
-
-private final class BuildingNumberAnnotation: NSObject, MLNAnnotation {
-    var coordinate: CLLocationCoordinate2D = kCLLocationCoordinate2DInvalid
-    var title: String?
-    var buildingID: String = ""
-}
-
-private final class BuildingNumberBadgeView: MLNAnnotationView {
-    private let label = UILabel()
-
-    override init(annotation: MLNAnnotation?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        frame = CGRect(x: 0, y: 0, width: 54, height: 28)
-        backgroundColor = UIColor(red: 0.86, green: 0.12, blue: 0.16, alpha: 1)
-        layer.cornerRadius = 8
-        layer.borderWidth = 1.5
-        layer.borderColor = UIColor.white.cgColor
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.18
-        layer.shadowRadius = 3
-        layer.shadowOffset = CGSize(width: 0, height: 2)
-        label.frame = bounds.insetBy(dx: 3, dy: 1)
-        label.textAlignment = .center
-        label.font = .systemFont(ofSize: 12, weight: .bold)
-        label.textColor = .white
-        label.adjustsFontSizeToFitWidth = true
-        addSubview(label)
-        centerOffset = CGPoint(x: 0, y: -10)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    func setNumber(_ number: String) { label.text = number }
 }
