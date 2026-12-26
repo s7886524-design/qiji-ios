@@ -17,283 +17,158 @@ struct OrdersView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    PhotosPicker(selection: $selectedImage, matching: .images, photoLibrary: .shared()) {
-                        Label("选择一张配送截图", systemImage: "photo.on.rectangle.angled")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 13)
-                            .background(QijiDesign.blue, in: RoundedRectangle(cornerRadius: 10))
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 22) {
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("ORDERS / ROUTING")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .tracking(1.5)
+                                .foregroundStyle(QijiDesign.blue)
+                            Text("配送订单")
+                                .font(.system(size: 29, weight: .bold, design: .rounded))
+                                .foregroundStyle(QijiDesign.ink)
+                            Text("从一张截图，到楼栋级配送路线")
+                                .font(.system(size: 13))
+                                .foregroundStyle(QijiDesign.secondaryInk)
+                        }
+                        Spacer()
+                        Text("\(store.orders.count) 已保存")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(QijiDesign.ink)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.white, in: Capsule())
                     }
-                    .disabled(isRecognizing)
-                    Text("只选择一张截图。识别在 iPhone 本地完成，不会上传图片。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
 
-                if isRecognizing {
-                    Section {
+                    screenshotImportCard
+
+                    if isRecognizing {
                         HStack(spacing: 12) {
                             ProgressView()
-                            Text("正在识别截图中的订单文字…")
-                        }
-                    }
-                }
-
-                if !drafts.isEmpty {
-                    Section {
-                        Text("识别结果需要你核对。订单号可能因截图清晰度而识别不完整，地址和楼栋请按实际信息修正。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        ForEach($drafts) { $order in
-                            VStack(alignment: .leading, spacing: 10) {
-                                TextField("订单号（可手动补充）", text: $order.orderNumber)
-                                    .font(.headline)
-                                    .textInputAutocapitalization(.characters)
-                                HStack {
-                                    TextField("收货人", text: $order.recipient)
-                                    TextField("联系电话", text: $order.phone)
-                                }
-                                TextField("收货地址", text: $order.address)
-                                HStack {
-                                    TextField("小区", text: $order.community)
-                                    TextField("楼栋", text: $order.building)
-                                }
-                                HStack {
-                                    TextField("单元/房号", text: $order.room)
-                                    TextField("备注", text: $order.notes)
-                                }
-                                TextField("识别原文（可用于核对）", text: $order.rawText, axis: .vertical)
-                                    .font(.caption)
-                                    .lineLimit(2...5)
-                                    .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("正在识别截图")
+                                    .font(.system(size: 14, weight: .semibold))
+                                Text("在 iPhone 本地处理，不会上传图片")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(QijiDesign.secondaryInk)
                             }
-                            .padding(.vertical, 6)
+                            Spacer()
                         }
-                        Button {
-                            store.saveOrders(drafts)
-                            drafts.removeAll()
-                            selectedImage = nil
-                            showSaved = true
-                        } label: {
-                            Label("确认保存订单", systemImage: "checkmark.circle.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .disabled(!drafts.contains(where: { !$0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
-                    }
-                }
-
-                Section("骑行 + 步行混合导航") {
-                    Button {
-                        store.refresh()
-                        mixedRoutePlan = nil
-                        isBuildingRoute = true
-                        waitingForRouteLocation = true
-                        locationService.locateNow()
-                    } label: {
-                        Label("从当前位置生成混合路线", systemImage: "location.circle.fill")
-                    }
-                    .disabled(isBuildingRoute)
-
-                    Button {
-                        waitingForRouteLocation = false
-                        store.refresh()
-                        Task { await buildMixedRoute(start: nil) }
-                    } label: {
-                        Label("从首个已定位楼栋开始", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
-                    }
-                    .disabled(isBuildingRoute && !waitingForRouteLocation)
-
-                    if isBuildingRoute {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("正在计算骑行与步行道路路线…")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        .padding(16)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
 
-                    if let route = mixedRoutePlan {
-                        HStack(spacing: 14) {
-                            Label(formattedDistance(route.totalDistanceMeters), systemImage: "point.topleft.down.curvedto.point.bottomright.up")
-                            Label(formattedDuration(route.totalDurationSeconds), systemImage: "clock")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        if route.legs.contains(where: { $0.coordinates.count >= 2 }) {
-                            MixedRouteMapPreview(legs: route.legs)
-                                .frame(height: 220)
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                        }
-                        Text("楼栋间优先骑行；同一小区内楼栋间步行。已登记车辆入口/停车点会用于骑行与步行的衔接。停靠点先按地理距离初排，各路段再按真实道路网络计算。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text("道路路线由 OpenStreetMap 数据与 Valhalla 公共演示服务计算，公共服务可能限流。")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-
-                        ForEach(route.stopPlan.orderedStops.indices, id: \.self) { index in
-                            let stop = route.stopPlan.orderedStops[index]
-                            HStack(spacing: 10) {
-                                Text("\(index + 1)")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 24, height: 24)
-                                    .background(Color.accentColor, in: Circle())
+                    if !drafts.isEmpty {
+                        VStack(alignment: .leading, spacing: 13) {
+                            HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(stop.group.title).font(.subheadline.weight(.semibold))
-                                    Text("\(stop.group.orders.count) 笔订单")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                    Text("核对识别结果")
+                                        .font(.system(size: 19, weight: .bold))
+                                        .foregroundStyle(QijiDesign.ink)
+                                    Text("\(drafts.count) 笔待确认 · 信息可直接修改")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(QijiDesign.secondaryInk)
                                 }
                                 Spacer()
-                                Text(stop.entrance?.name ?? "默认楼栋点")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                Text("未保存")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(QijiDesign.orange)
                             }
-                        }
-
-                        Divider()
-                        Text("分段导航")
-                            .font(.subheadline.weight(.semibold))
-                        ForEach(route.legs) { leg in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: leg.mode.symbol)
-                                        .font(.headline)
-                                        .frame(width: 24)
-                                    Text(leg.mode.title)
-                                        .font(.subheadline.weight(.semibold))
-                                    Text("\(formattedDistance(leg.distanceMeters)) · \(formattedDuration(leg.durationSeconds))")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                }
-                                Text("\(leg.fromTitle) → \(leg.toTitle)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                ForEach(Array(leg.instructions.prefix(4).enumerated()), id: \.offset) { _, instruction in
-                                    Text(instruction)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
+                            ForEach($drafts) { $order in
+                                draftEditor(order: $order)
                             }
-                            .padding(.vertical, 5)
-                        }
-                    }
-
-                    if !buildingGroups.isEmpty && mixedRoutePlan == nil && !isBuildingRoute {
-                        Text("楼栋间按骑行模式，小区内部按步行模式；路段使用真实道路网络。未采集坐标的楼栋不会被虚构路线。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if !routeUnlocatedGroups.isEmpty {
-                        Divider()
-                        Text("待定位 · \(routeUnlocatedGroups.count) 处")
-                            .font(.caption.weight(.semibold))
-                        ForEach(routeUnlocatedGroups) { group in
-                            Label(group.title, systemImage: "mappin.slash.circle")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                Section("楼栋配送点预览 · \(buildingGroups.count) 处") {
-                    if store.orders.isEmpty {
-                        Text("保存订单后，系统会按小区和楼栋合并停靠点；信息不足的订单会独立保留，避免把不同小区的同号楼栋误合并。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(buildingGroups) { group in
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text(group.title).font(.subheadline.weight(.semibold))
-                                    Spacer()
-                                    Text("\(group.orders.count) 笔订单")
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(.secondary)
-                                }
-                                ForEach(group.orders) { order in
-                                    HStack(alignment: .top, spacing: 8) {
-                                        Circle()
-                                            .fill(.secondary.opacity(0.65))
-                                            .frame(width: 5, height: 5)
-                                            .padding(.top, 5)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(order.orderNumber.isEmpty ? "单号待补" : order.orderNumber)
-                                                .font(.caption.weight(.medium))
-                                            Text([order.room, order.recipient, order.notes]
-                                                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                                                .joined(separator: " · "))
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                                if group.orders.count > 1 {
-                                    Text("同一楼栋合并为一个停靠点，订单信息分别保留")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                if let building = store.matchingBuilding(
-                                    communityName: group.community,
-                                    buildingNumber: group.building
-                                ) {
-                                    Label(
-                                        building.latitude != nil && building.longitude != nil
-                                            ? "已关联楼栋档案 · 有坐标"
-                                            : "已关联楼栋档案 · 待采集位置",
-                                        systemImage: "building.2.crop.circle"
-                                    )
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                } else {
-                                    Label("楼栋档案未匹配 · 待确认", systemImage: "questionmark.circle")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
+                            Button {
+                                store.saveOrders(drafts)
+                                drafts.removeAll()
+                                selectedImage = nil
+                                showSaved = true
+                            } label: {
+                                Label("确认保存全部订单", systemImage: "checkmark")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 50)
+                                    .foregroundStyle(.white)
+                                    .background(QijiDesign.blue, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                             }
-                            .padding(.vertical, 5)
+                            .buttonStyle(QijiPressStyle())
+                            .disabled(!drafts.contains(where: { !$0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
                         }
                     }
-                }
 
-                Section("已保存订单 · \(store.orders.count)") {
-                    if store.orders.isEmpty {
-                        Text("还没有订单。导入截图后，核对并保存。")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(store.orders) { order in
+                    VStack(alignment: .leading, spacing: 13) {
+                        HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(order.orderNumber).font(.headline)
-                                Text([order.community, order.building, order.room, order.address].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                Text("楼栋停靠点")
+                                    .font(.system(size: 19, weight: .bold))
+                                    .foregroundStyle(QijiDesign.ink)
+                                Text("按小区和楼栋归并，不混合不同小区的同号楼")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(QijiDesign.secondaryInk)
+                            }
+                            Spacer()
+                            Text("\(buildingGroups.count) 处")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(QijiDesign.blue)
+                        }
+                        if buildingGroups.isEmpty {
+                            emptyOrdersHint("保存订单后，这里会自动整理楼栋停靠点。")
+                        } else {
+                            ForEach(buildingGroups) { group in
+                                stopGroupCard(group)
+                            }
+                        }
+                    }
+
+                    routePlannerCard
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("已保存订单")
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundStyle(QijiDesign.ink)
+                            Spacer()
+                            Text("\(store.orders.count) 笔")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(QijiDesign.secondaryInk)
+                        }
+                        if store.orders.isEmpty {
+                            emptyOrdersHint("还没有订单。导入一张配送截图，核对后即可保存。")
+                        } else {
+                            ForEach(store.orders) { order in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack {
+                                        Text(order.orderNumber.isEmpty ? "单号待补" : order.orderNumber)
+                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(QijiDesign.ink)
+                                        Spacer()
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(.green)
+                                    }
+                                    Text([order.community, order.building, order.room, order.address].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(QijiDesign.secondaryInk)
+                                        .lineLimit(2)
+                                }
+                                .padding(13)
+                                .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                             }
                         }
                     }
                 }
+                .padding(.horizontal, 17)
+                .padding(.top, 20)
+                .padding(.bottom, 30)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Color(red: 0.96, green: 0.96, blue: 0.96))
-            .navigationTitle("订单")
-            .navigationBarTitleDisplayMode(.inline)
-            .scrollContentBackground(.hidden)
-            .background(QijiDesign.canvas)
-            .listStyle(.insetGrouped)
+            .background(QijiDesign.canvas.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
             .onChange(of: locationService.locationUpdateID) { _ in
                 guard waitingForRouteLocation else { return }
                 waitingForRouteLocation = false
                 let start: CLLocationCoordinate2D?
                 if let latitude = locationService.latitude, let longitude = locationService.longitude {
                     start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-                } else {
-                    start = nil
-                }
+                } else { start = nil }
                 Task { await buildMixedRoute(start: start) }
             }
             .onChange(of: locationService.authorizationDenied) { denied in
@@ -307,15 +182,303 @@ struct OrdersView: View {
             }
             .alert("提示", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
                 Button("知道了", role: .cancel) { errorMessage = nil }
-            } message: {
-                Text(errorMessage ?? "")
-            }
+            } message: { Text(errorMessage ?? "") }
             .alert("保存完成", isPresented: $showSaved) {
                 Button("好", role: .cancel) {}
-            } message: {
-                Text("新订单已保存在本机。重复订单号会自动跳过。")
+            } message: { Text("新订单已保存在本机。重复订单号会自动跳过。") }
+        }
+    }
+
+    private var screenshotImportCard: some View {
+        PhotosPicker(selection: $selectedImage, matching: .images, photoLibrary: .shared()) {
+            HStack(spacing: 15) {
+                Image(systemName: "viewfinder")
+                    .font(.system(size: 25, weight: .medium))
+                    .frame(width: 54, height: 54)
+                    .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("导入配送截图")
+                        .font(.system(size: 17, weight: .bold))
+                    Text("选择一张完整订单截图 · 本地 OCR")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.78))
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            .foregroundStyle(.white)
+            .padding(17)
+            .background(
+                LinearGradient(colors: [QijiDesign.ink, QijiDesign.violet], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+            )
+        }
+        .disabled(isRecognizing)
+        .buttonStyle(QijiPressStyle(pressedScale: 0.985))
+        .overlay(alignment: .bottomTrailing) {
+            Text("仅单张导入")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.65))
+                .padding(.trailing, 16)
+                .padding(.bottom, 9)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func draftEditor(order: Binding<DeliveryOrder>) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text(order.wrappedValue.orderNumber.isEmpty ? "订单信息待补全" : order.wrappedValue.orderNumber)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(QijiDesign.ink)
+                Spacer()
+                Text("待核对")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(QijiDesign.orange)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(QijiDesign.orange.opacity(0.12), in: Capsule())
+            }
+            editorField("订单号", text: order.orderNumber)
+            HStack(spacing: 9) {
+                editorField("收货人", text: order.recipient)
+                editorField("联系电话", text: order.phone)
+            }
+            editorField("收货地址", text: order.address)
+            HStack(spacing: 9) {
+                editorField("小区", text: order.community)
+                editorField("楼栋", text: order.building)
+            }
+            HStack(spacing: 9) {
+                editorField("单元 / 房号", text: order.room)
+                editorField("备注", text: order.notes)
+            }
+            DisclosureGroup {
+                TextField("识别原文", text: order.rawText, axis: .vertical)
+                    .font(.system(size: 11))
+                    .lineLimit(2...5)
+                    .padding(10)
+                    .background(QijiDesign.canvas, in: RoundedRectangle(cornerRadius: 10))
+            } label: {
+                Text("查看识别原文")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(QijiDesign.secondaryInk)
             }
         }
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func editorField(_ title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(QijiDesign.secondaryInk)
+            TextField(title, text: text)
+                .font(.system(size: 12, weight: .medium))
+                .textInputAutocapitalization(title == "订单号" ? .characters : .never)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
+                .background(QijiDesign.canvas, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func stopGroupCard(_ group: DeliveryStopGroup) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(group.title)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(QijiDesign.ink)
+                    Text(group.community.isEmpty ? "小区待确认" : group.community)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                }
+                Spacer()
+                Text("\(group.orders.count) 笔")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(QijiDesign.blue)
+            }
+            ForEach(group.orders) { order in
+                HStack(alignment: .top, spacing: 8) {
+                    Circle().fill(QijiDesign.sky).frame(width: 5, height: 5).padding(.top, 5)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(order.orderNumber.isEmpty ? "单号待补" : order.orderNumber)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(QijiDesign.ink)
+                        Text([order.room, order.recipient, order.notes].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.joined(separator: " · "))
+                            .font(.system(size: 10))
+                            .foregroundStyle(QijiDesign.secondaryInk)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            if group.orders.count > 1 {
+                Text("同楼栋合并停靠 · 订单独立保留")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(QijiDesign.blue)
+            }
+            if let building = store.matchingBuilding(communityName: group.community, buildingNumber: group.building) {
+                Label(building.latitude != nil && building.longitude != nil ? "已关联楼栋档案 · 有坐标" : "已关联楼栋档案 · 待采集位置", systemImage: "building.2.crop.circle")
+                    .font(.system(size: 10))
+                    .foregroundStyle(QijiDesign.secondaryInk)
+            } else {
+                Label("楼栋档案未匹配 · 待确认", systemImage: "questionmark.circle")
+                    .font(.system(size: 10))
+                    .foregroundStyle(QijiDesign.orange)
+            }
+        }
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+    }
+
+    private var routePlannerCard: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("混合路线规划")
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(QijiDesign.ink)
+                    Text("楼栋之间骑行 · 小区内部步行")
+                        .font(.system(size: 11))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                }
+                Spacer()
+                Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
+                    .font(.system(size: 19))
+                    .foregroundStyle(QijiDesign.blue)
+            }
+            Button {
+                store.refresh()
+                mixedRoutePlan = nil
+                isBuildingRoute = true
+                waitingForRouteLocation = true
+                locationService.locateNow()
+            } label: {
+                Label("从当前位置规划路线", systemImage: "location.fill")
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .foregroundStyle(.white)
+                    .background(QijiDesign.blue, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(QijiPressStyle())
+            .disabled(isBuildingRoute)
+            Button {
+                waitingForRouteLocation = false
+                store.refresh()
+                Task { await buildMixedRoute(start: nil) }
+            } label: {
+                Label("从首个已定位楼栋开始", systemImage: "building.2")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 42)
+                    .foregroundStyle(QijiDesign.ink)
+                    .background(QijiDesign.canvas, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            }
+            .buttonStyle(QijiPressStyle())
+            .disabled(isBuildingRoute)
+            if isBuildingRoute {
+                HStack(spacing: 9) {
+                    ProgressView()
+                    Text("正在计算道路路线…")
+                        .font(.system(size: 11))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                }
+            }
+            if let route = mixedRoutePlan {
+                HStack(spacing: 18) {
+                    routeMetric(formattedDistance(route.totalDistanceMeters), label: "总距离")
+                    routeMetric(formattedDuration(route.totalDurationSeconds), label: "预计用时")
+                    routeMetric("\(route.stopPlan.orderedStops.count)", label: "停靠点")
+                }
+                if route.legs.contains(where: { $0.coordinates.count >= 2 }) {
+                    MixedRouteMapPreview(legs: route.legs)
+                        .frame(height: 210)
+                        .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("路线顺序")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(QijiDesign.ink)
+                    ForEach(route.stopPlan.orderedStops.indices, id: \.self) { index in
+                        let stop = route.stopPlan.orderedStops[index]
+                        HStack(spacing: 10) {
+                            Text("\(index + 1)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 23, height: 23)
+                                .background(QijiDesign.ink, in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(stop.group.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(QijiDesign.ink)
+                                Text("\(stop.group.orders.count) 笔订单").font(.system(size: 10)).foregroundStyle(QijiDesign.secondaryInk)
+                            }
+                            Spacer()
+                            Text(stop.entrance?.name ?? "默认楼栋点")
+                                .font(.system(size: 10))
+                                .foregroundStyle(QijiDesign.secondaryInk)
+                        }
+                    }
+                }
+                if !route.legs.isEmpty {
+                    Divider().overlay(QijiDesign.ink.opacity(0.08))
+                    Text("分段导航")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(QijiDesign.ink)
+                    ForEach(route.legs) { leg in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 7) {
+                                Image(systemName: leg.mode.symbol)
+                                    .foregroundStyle(leg.mode.title.contains("步行") ? .green : QijiDesign.blue)
+                                Text(leg.mode.title).font(.system(size: 11, weight: .semibold))
+                                Text("\(formattedDistance(leg.distanceMeters)) · \(formattedDuration(leg.durationSeconds))")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(QijiDesign.secondaryInk)
+                            }
+                            Text("\(leg.fromTitle) → \(leg.toTitle)")
+                                .font(.system(size: 10))
+                                .foregroundStyle(QijiDesign.secondaryInk)
+                            ForEach(Array(leg.instructions.prefix(4).enumerated()), id: \.offset) { _, instruction in
+                                Text(instruction)
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(QijiDesign.secondaryInk)
+                            }
+                        }
+                        .padding(.vertical, 5)
+                    }
+                }
+            }
+            if !routeUnlocatedGroups.isEmpty {
+                Text("待定位 · \(routeUnlocatedGroups.count) 处")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(QijiDesign.orange)
+                ForEach(routeUnlocatedGroups) { group in
+                    Label(group.title, systemImage: "mappin.slash.circle")
+                        .font(.system(size: 10))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                }
+            }
+        }
+        .padding(15)
+        .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+    }
+
+    private func routeMetric(_ value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(QijiDesign.ink)
+            Text(label).font(.system(size: 10, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func emptyOrdersHint(_ message: String) -> some View {
+        Text(message)
+            .font(.system(size: 12))
+            .foregroundStyle(QijiDesign.secondaryInk)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
 
