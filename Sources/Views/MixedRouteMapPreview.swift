@@ -37,7 +37,7 @@ struct MixedRouteMapPreview: UIViewRepresentable {
             let annotations = legs.compactMap { leg -> PolylineAnnotation? in
                 guard leg.coordinates.count >= 2 else { return nil }
                 var line = PolylineAnnotation(lineCoordinates: leg.coordinates)
-                line.lineColor = StyleColor(.systemBlue)
+                line.lineColor = StyleColor(leg.mode == .cycling ? UIColor.systemBlue : UIColor.systemGreen)
                 line.lineWidth = 5
                 line.lineOpacity = 0.88
                 return line
