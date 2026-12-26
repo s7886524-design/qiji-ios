@@ -19,8 +19,7 @@ struct BuildingsView: View {
     @State private var importMessage = ""
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
+        ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 5) {
@@ -141,10 +140,9 @@ struct BuildingsView: View {
                 }
                 .padding(.horizontal, 17)
                 .padding(.top, 20)
-                .padding(.bottom, 28)
+                .padding(.bottom, 22)
             }
             .background(QijiDesign.canvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
             .fileImporter(isPresented: $showGeoJSONImporter, allowedContentTypes: [.json, UTType(filenameExtension: "geojson") ?? .json], allowsMultipleSelection: false) { result in
                 do {
                     let url = try result.get().first
@@ -220,7 +218,6 @@ struct BuildingsView: View {
                     buildingNumber = ""
                 }
             }
-        }
     }
 
     private func archiveMetric(_ value: String, label: String) -> some View {
