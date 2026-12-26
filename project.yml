@@ -8,6 +8,9 @@ packages:
   MapLibre:
     url: https://github.com/maplibre/maplibre-gl-native-distribution
     from: 7.0.0
+  MapboxMaps:
+    url: https://github.com/mapbox/mapbox-maps-ios-binary
+    exactVersion: 11.37.1
 targets:
   Qiji:
     type: application
@@ -22,6 +25,7 @@ targets:
       path: Resources/Info.plist
       properties:
         CFBundleDisplayName: 骑迹
+        MBXAccessToken: "$(MAPBOX_PUBLIC_TOKEN)"
         NSLocationWhenInUseUsageDescription: 骑迹需要定位以显示当前位置、采集楼栋入口并辅助配送。
         NSLocationAlwaysAndWhenInUseUsageDescription: 你主动开始跑单后，骑迹需要在后台记录配送轨迹。
         UIBackgroundModes:
@@ -35,3 +39,5 @@ targets:
     dependencies:
       - package: MapLibre
         product: MapLibre
+      - package: MapboxMaps
+        product: MapboxMaps
