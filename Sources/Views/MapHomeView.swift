@@ -80,15 +80,15 @@ struct MapHomeView: View {
                 header
                 HStack(spacing: 8) {
                     ForEach(filters, id: \.self) { filter in
-                        Button { selectedFilter = filter } label: {
+                        Button { withAnimation(QijiDesign.spring()) { selectedFilter = filter } } label: {
                             Text(filter)
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(selectedFilter == filter ? .white : Color(red: 0.25, green: 0.28, blue: 0.32))
+                                .foregroundStyle(selectedFilter == filter ? .white : QijiDesign.secondaryInk)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 9)
-                                .background(selectedFilter == filter ? Color(red: 0.86, green: 0.12, blue: 0.16) : .white, in: Capsule())
+                                .background(selectedFilter == filter ? QijiDesign.ink : .white, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(QijiPressStyle(pressedScale: 0.95))
                     }
                     Spacer(minLength: 0)
                 }
@@ -130,16 +130,16 @@ struct MapHomeView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("骑迹配送地图")
                     .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.17))
+                    .foregroundStyle(QijiDesign.ink)
                 Text("南昌 · 西湖区")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color(red: 0.48, green: 0.51, blue: 0.55))
+                    .foregroundStyle(QijiDesign.secondaryInk)
             }
             Spacer()
             Button { showMapOptions = true } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.22, green: 0.25, blue: 0.29))
+                    .foregroundStyle(QijiDesign.ink)
                     .frame(width: 40, height: 40)
                     .background(Color.white, in: Circle())
             }
@@ -148,13 +148,12 @@ struct MapHomeView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(Color(red: 0.86, green: 0.12, blue: 0.16), in: Circle())
+                    .background(QijiDesign.blue, in: Circle())
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(.white, in: RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+        .qijiCard(radius: 20)
         .padding(.horizontal, 14)
     }
 
@@ -164,7 +163,7 @@ struct MapHomeView: View {
                 HStack {
                     Text("待采集楼栋")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color(red: 0.16, green: 0.18, blue: 0.21))
+                        .foregroundStyle(QijiDesign.ink)
                     Spacer()
                     Text("\(pendingBuildings.count) 栋")
                         .font(.system(size: 12, weight: .semibold))
@@ -180,7 +179,7 @@ struct MapHomeView: View {
                             Circle().fill(Color(red: 0.86, green: 0.12, blue: 0.16)).frame(width: 6, height: 6)
                             Text("\(store.communityName(for: building)) · \(building.buildingNumber)")
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(Color(red: 0.25, green: 0.28, blue: 0.32))
+                                .foregroundStyle(QijiDesign.ink)
                                 .lineLimit(1)
                             Spacer(minLength: 0)
                         }
@@ -201,14 +200,13 @@ struct MapHomeView: View {
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.up")
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color(red: 0.55, green: 0.58, blue: 0.62))
+                        .foregroundStyle(QijiDesign.secondaryInk)
                 }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .background(.white, in: RoundedRectangle(cornerRadius: 18))
-        .shadow(color: .black.opacity(0.10), radius: 16, y: 5)
+        .qijiCard(radius: 22)
         .padding(.horizontal, 14)
         .padding(.bottom, 8)
     }
@@ -216,7 +214,7 @@ struct MapHomeView: View {
     private func summaryItem(value: String, title: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(value).font(.system(size: 19, weight: .bold, design: .rounded)).foregroundStyle(Color(red: 0.16, green: 0.18, blue: 0.21))
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(red: 0.52, green: 0.55, blue: 0.59))
+            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
         }
         .frame(minWidth: 68, alignment: .leading)
     }
