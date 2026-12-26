@@ -21,7 +21,7 @@ final class RunRecorder: NSObject, ObservableObject, CLLocationManagerDelegate {
             let from = CLLocation(latitude: pair.0.latitude, longitude: pair.0.longitude)
             let to = CLLocation(latitude: pair.1.latitude, longitude: pair.1.longitude)
             let distance = from.distance(from: to)
-            return total + (distance.isFinite && distance < 500 ? distance : 0)
+            return total + (distance.isFinite && distance < 250 ? distance : 0)
         }
     }
 
@@ -140,6 +140,9 @@ final class RunRecorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func saveCompletedTrack() {
         guard !activePoints.isEmpty else { return }
         savedTracks.append(activePoints)
+        if savedTracks.count > 30 {
+            savedTracks.removeFirst(savedTracks.count - 30)
+        }
         if let data = try? JSONEncoder().encode(savedTracks) {
             UserDefaults.standard.set(data, forKey: defaultsKey)
         }
