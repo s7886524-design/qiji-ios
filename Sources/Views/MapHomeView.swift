@@ -155,7 +155,7 @@ struct MapHomeView: View {
                 .background(fill, in: Circle())
                 .shadow(color: QijiDesign.ink.opacity(0.10), radius: 12, x: 0, y: 4)
         }
-        .buttonStyle(QijiPressStyle(pressedScale: 0.92))
+        .buttonStyle(QijiPressStyle(pressedScale: 0.95))
     }
 
     private var header: some View {
