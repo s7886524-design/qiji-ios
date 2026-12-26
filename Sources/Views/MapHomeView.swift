@@ -264,7 +264,6 @@ struct QijiMapView: UIViewRepresentable {
                 annotation.textHaloColor = StyleColor(halo)
                 annotation.textHaloWidth = item.isEntrance ? 3 : 4
                 annotation.textSize = item.isEntrance ? 10 : 13
-                annotation.textAllowOverlap = true
                 return annotation
             }
         }
