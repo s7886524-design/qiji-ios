@@ -1,6 +1,6 @@
 import SwiftUI
 import UIKit
-import MapLibre
+import MapboxMaps
 import CoreLocation
 
 struct MixedRouteMapPreview: UIViewRepresentable {
@@ -10,67 +10,37 @@ struct MixedRouteMapPreview: UIViewRepresentable {
         Coordinator()
     }
 
-    func makeUIView(context: Context) -> MLNMapView {
-        let styleURL = Bundle.main.url(forResource: "nanchang-osm-style", withExtension: "json")
-        let mapView = MLNMapView(frame: .zero, styleURL: styleURL)
-        mapView.delegate = context.coordinator
-        mapView.logoView.isHidden = false
-        mapView.attributionButton.isHidden = false
-        mapView.setCenter(
-            CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88),
-            zoomLevel: 12,
-            animated: false
-        )
+    func makeUIView(context: Context) -> MapView {
+        let center = CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88)
+        let camera = CameraOptions(center: center, zoom: 12)
+        let mapView = MapView(frame: .zero, mapInitOptions: MapInitOptions(cameraOptions: camera))
+        context.coordinator.attach(to: mapView)
+        context.coordinator.render(legs)
         return mapView
     }
 
-    func updateUIView(_ mapView: MLNMapView, context: Context) {
-        context.coordinator.render(legs, on: mapView)
+    func updateUIView(_ mapView: MapView, context: Context) {
+        context.coordinator.render(legs)
     }
 
-    final class Coordinator: NSObject, MLNMapViewDelegate {
-        private var renderedSignature = ""
+    final class Coordinator {
+        private var lineManager: PolylineAnnotationManager?
 
-        func render(_ legs: [MixedModeRouteLeg], on mapView: MLNMapView) {
-            let signature = legs.map { $0.id.uuidString }.joined(separator: "|")
-            guard signature != renderedSignature else { return }
-            renderedSignature = signature
-
-            let oldLines = (mapView.annotations ?? []).filter { $0 is MLNPolyline }
-            if !oldLines.isEmpty {
-                mapView.removeAnnotations(oldLines)
-            }
-
-            let validLegs = legs.filter { $0.coordinates.count >= 2 }
-            var allCoordinates: [CLLocationCoordinate2D] = []
-            var lines: [MLNPolyline] = []
-
-            for leg in validLegs {
-                var coordinates = leg.coordinates
-                allCoordinates.append(contentsOf: coordinates)
-                let line = MLNPolyline(coordinates: &coordinates, count: UInt(coordinates.count))
-                lines.append(line)
-            }
-
-            if !lines.isEmpty {
-                mapView.addAnnotations(lines)
-            }
-            if allCoordinates.count > 1 {
-                mapView.setVisibleCoordinates(
-                    &allCoordinates,
-                    count: UInt(allCoordinates.count),
-                    edgePadding: UIEdgeInsets(top: 24, left: 24, bottom: 24, right: 24),
-                    animated: false
-                )
-            }
+        func attach(to mapView: MapView) {
+            lineManager = mapView.annotations.makePolylineAnnotationManager()
         }
 
-        func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor {
-            .systemBlue
-        }
-
-        func mapView(_ mapView: MLNMapView, lineWidthForPolylineAnnotation annotation: MLNPolyline) -> CGFloat {
-            5
+        func render(_ legs: [MixedModeRouteLeg]) {
+            guard let lineManager else { return }
+            let annotations = legs.compactMap { leg -> PolylineAnnotation? in
+                guard leg.coordinates.count >= 2 else { return nil }
+                var line = PolylineAnnotation(lineCoordinates: leg.coordinates)
+                line.lineColor = StyleColor(.systemBlue)
+                line.lineWidth = 5
+                line.lineOpacity = 0.88
+                return line
+            }
+            lineManager.annotations = annotations
         }
     }
 }
