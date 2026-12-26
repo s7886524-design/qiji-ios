@@ -5,8 +5,7 @@ struct RunView: View {
     @ObservedObject var recorder: RunRecorder
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
+        ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 21) {
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 5) {
@@ -107,11 +106,9 @@ struct RunView: View {
                 }
                 .padding(.horizontal, 17)
                 .padding(.top, 20)
-                .padding(.bottom, 28)
+                .padding(.bottom, 22)
             }
             .background(QijiDesign.canvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-        }
         .tint(QijiDesign.blue)
     }
 
