@@ -159,6 +159,7 @@ struct OrdersView: View {
             .padding(.top, 20)
             .padding(.bottom, 22)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(QijiDesign.canvas.ignoresSafeArea())
         .onChange(of: locationService.locationUpdateID) { _ in
             guard waitingForRouteLocation else { return }
