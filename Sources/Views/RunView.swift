@@ -6,109 +6,109 @@ struct RunView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 21) {
-                    HStack(alignment: .bottom) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("ACTIVITY / TRACKING")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .tracking(1.5)
-                                .foregroundStyle(QijiDesign.blue)
-                            Text("跑单记录")
-                                .font(.system(size: 29, weight: .bold, design: .rounded))
-                                .foregroundStyle(QijiDesign.ink)
-                            Text("记录每一次配送轨迹与里程")
-                                .font(.system(size: 13))
-                                .foregroundStyle(QijiDesign.secondaryInk)
-                        }
-                        Spacer()
-                        Text(recorder.isRecording ? "正在记录" : "本机记录")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(recorder.isRecording ? QijiDesign.blue : QijiDesign.secondaryInk)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 8)
-                            .background(.white, in: Capsule())
-                    }
-
-                    heroCard
-
-                    VStack(alignment: .leading, spacing: 13) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("本次数据")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(QijiDesign.ink)
-                            Spacer()
-                            Text(recorder.isRecording ? "实时更新" : "等待开始")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(QijiDesign.secondaryInk)
-                        }
-                        HStack(spacing: 12) {
-                            primaryMetric(value: formatDistance(recorder.distanceMeters), title: "累计里程", symbol: "point.topleft.down.curvedto.point.bottomright.up")
-                            primaryMetric(value: formatDuration(recorder.elapsedSeconds), title: "记录时长", symbol: "clock")
-                        }
-                        HStack(spacing: 9) {
-                            Image(systemName: "point.3.connected.trianglepath.dotted")
-                                .foregroundStyle(QijiDesign.blue)
-                            Text("已记录轨迹点")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(QijiDesign.secondaryInk)
-                            Spacer()
-                            Text("\(recorder.points.count)")
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(QijiDesign.ink)
-                                .contentTransition(.numericText())
-                        }
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 11)
-                        .background(QijiDesign.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                    .padding(15)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
-
-                    Button {
-                        withAnimation(QijiDesign.spring()) {
-                            recorder.isRecording ? recorder.stop() : recorder.start()
-                        }
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: recorder.isRecording ? "stop.fill" : "record.circle")
-                                .font(.system(size: 17, weight: .semibold))
-                            Text(recorder.isRecording ? "结束跑单并保存" : "开始跑单")
-                                .font(.system(size: 16, weight: .semibold))
-                            Spacer()
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 14, weight: .semibold))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 20)
-                        .frame(height: 58)
-                        .background(recorder.isRecording ? QijiDesign.coral : QijiDesign.blue, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
-                    .buttonStyle(QijiPressStyle(pressedScale: 0.975))
-
-                    if let error = recorder.lastError {
-                        Text(error)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(QijiDesign.coral)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-
-                    historyCard
-
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "lock.shield")
-                            .foregroundStyle(QijiDesign.secondaryInk)
-                        Text("跑单轨迹仅保存在本机，不会自动上传。请在 iPhone 设置中允许骑迹使用“始终”定位，才能在后台持续记录。")
-                            .font(.system(size: 10))
+            VStack(alignment: .leading, spacing: 21) {
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("ACTIVITY / TRACKING")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .tracking(1.5)
+                            .foregroundStyle(QijiDesign.blue)
+                        Text("跑单记录")
+                            .font(.system(size: 29, weight: .bold, design: .rounded))
+                            .foregroundStyle(QijiDesign.ink)
+                        Text("记录每一次配送轨迹与里程")
+                            .font(.system(size: 13))
                             .foregroundStyle(QijiDesign.secondaryInk)
                     }
-                    .padding(.horizontal, 3)
+                    Spacer()
+                    Text(recorder.isRecording ? "正在记录" : "本机记录")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(recorder.isRecording ? QijiDesign.blue : QijiDesign.secondaryInk)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 8)
+                        .background(.white, in: Capsule())
                 }
-                .padding(.horizontal, 17)
-                .padding(.top, 20)
-                .padding(.bottom, 22)
+
+                heroCard
+
+                VStack(alignment: .leading, spacing: 13) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("本次数据")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(QijiDesign.ink)
+                        Spacer()
+                        Text(recorder.isRecording ? "实时更新" : "等待开始")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(QijiDesign.secondaryInk)
+                    }
+                    HStack(spacing: 12) {
+                        primaryMetric(value: formatDistance(recorder.distanceMeters), title: "累计里程", symbol: "point.topleft.down.curvedto.point.bottomright.up")
+                        primaryMetric(value: formatDuration(recorder.elapsedSeconds), title: "记录时长", symbol: "clock")
+                    }
+                    HStack(spacing: 9) {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .foregroundStyle(QijiDesign.blue)
+                        Text("已记录轨迹点")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(QijiDesign.secondaryInk)
+                        Spacer()
+                        Text("\(recorder.points.count)")
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(QijiDesign.ink)
+                            .contentTransition(.numericText())
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 11)
+                    .background(QijiDesign.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .padding(15)
+                .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+
+                Button {
+                    withAnimation(QijiDesign.spring()) {
+                        recorder.isRecording ? recorder.stop() : recorder.start()
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: recorder.isRecording ? "stop.fill" : "record.circle")
+                            .font(.system(size: 17, weight: .semibold))
+                        Text(recorder.isRecording ? "结束跑单并保存" : "开始跑单")
+                            .font(.system(size: 16, weight: .semibold))
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 20)
+                    .frame(height: 58)
+                    .background(recorder.isRecording ? QijiDesign.coral : QijiDesign.blue, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .buttonStyle(QijiPressStyle(pressedScale: 0.975))
+
+                if let error = recorder.lastError {
+                    Text(error)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(QijiDesign.coral)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                historyCard
+
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lock.shield")
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                    Text("跑单轨迹仅保存在本机，不会自动上传。请在 iPhone 设置中允许骑迹使用“始终”定位，才能在后台持续记录。")
+                        .font(.system(size: 10))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                }
+                .padding(.horizontal, 3)
             }
-            .background(QijiDesign.canvas.ignoresSafeArea())
+            .padding(.horizontal, 17)
+            .padding(.top, 20)
+            .padding(.bottom, 22)
+        }
+        .background(QijiDesign.canvas.ignoresSafeArea())
         .tint(QijiDesign.blue)
     }
 
