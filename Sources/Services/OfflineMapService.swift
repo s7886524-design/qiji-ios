@@ -16,6 +16,24 @@ final class OfflineMapService: ObservableObject {
     private var styleDownload: Cancelable?
     private var tileDownload: Cancelable?
 
+    init() {
+        refreshStatus()
+    }
+
+    func refreshStatus() {
+        tileStore.allTileRegions { [weak self] result in
+            Task { @MainActor in
+                guard let self else { return }
+                if case .success(let regions) = result,
+                   regions.contains(where: { $0.id == self.regionID }) {
+                    self.isDownloaded = true
+                    self.status = "离线地图已就绪"
+                    self.progress = 1
+                }
+            }
+        }
+    }
+
     func download(center: CLLocationCoordinate2D, radiusKilometers: Double) {
         guard !isDownloading else { return }
         isDownloading = true
