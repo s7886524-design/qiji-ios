@@ -2,7 +2,7 @@ import SwiftUI
 import CoreLocation
 
 struct RunView: View {
-    @StateObject private var recorder = RunRecorder()
+    @ObservedObject var recorder: RunRecorder
 
     var body: some View {
         NavigationStack {
