@@ -262,8 +262,8 @@ struct QijiMapView: UIViewRepresentable {
 
         func attach(to mapView: MapView) {
             mapView.location.options.puckType = .puck2D()
-            annotationManager = mapView.annotations.makePointAnnotationManager()
             polygonManager = mapView.annotations.makePolygonAnnotationManager()
+            annotationManager = mapView.annotations.makePointAnnotationManager()
             annotationManager?.iconAllowOverlap = true
             annotationManager?.textAllowOverlap = true
         }
