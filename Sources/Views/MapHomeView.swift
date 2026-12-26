@@ -25,7 +25,9 @@ struct MapHomeView: View {
     @StateObject private var offlineMapService = OfflineMapService()
     @State private var showOfflineMap = false
     @State private var showLocationDenied = false
-    @State private var showMapOptions = false
+    @State private var drawerExpanded = false
+    @State private var is3D = false
+    @State private var cameraResetID = 0
     @State private var selectedFilter = "全部楼栋"
 
     private let filters = ["全部楼栋", "已定位", "待采集"]
@@ -72,51 +74,74 @@ struct MapHomeView: View {
     }
 
     var body: some View {
-        ZStack {
-            QijiMapView(center: area.center, buildings: mapBuildings, polygons: mapPolygons)
+        GeometryReader { geometry in
+            ZStack {
+                QijiMapView(
+                    center: area.center,
+                    buildings: mapBuildings,
+                    polygons: mapPolygons,
+                    is3D: $is3D,
+                    resetCameraID: $cameraResetID
+                )
                 .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                HStack(alignment: .top) {
-                    header
+                VStack(spacing: 0) {
+                    HStack(alignment: .top) {
+                        header
+                        Spacer()
+                    }
+                    .padding(.horizontal, 17)
+                    .padding(.top, 12)
+
                     Spacer()
-                    VStack(spacing: 9) {
-                        mapActionButton(symbol: "slider.horizontal.3", fill: .white) { showMapOptions = true }
-                        mapActionButton(symbol: "location.fill", fill: QijiDesign.blue, foreground: .white) { locationService.locateNow() }
-                    }
-                }
-                .padding(.horizontal, 17)
-                .padding(.top, 12)
 
-                Spacer()
-
-                HStack(spacing: 7) {
-                    ForEach(filters, id: \.self) { filter in
-                        Button {
-                            withAnimation(QijiDesign.spring(0.36, 0.78)) { selectedFilter = filter }
-                        } label: {
-                            HStack(spacing: 6) {
-                                if selectedFilter == filter {
-                                    Circle().fill(QijiDesign.sky).frame(width: 6, height: 6)
-                                }
-                                Text(filter)
-                                    .font(.system(size: 11, weight: .semibold))
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 10) {
+                            mapActionButton(symbol: "location.fill", fill: QijiDesign.blue, foreground: .white) {
+                                locationService.locateNow()
+                                cameraResetID += 1
                             }
-                            .foregroundStyle(selectedFilter == filter ? .white : QijiDesign.ink)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 10)
-                            .background(selectedFilter == filter ? QijiDesign.ink : .white.opacity(0.96), in: Capsule())
+                            mapActionButton(symbol: is3D ? "view.2d" : "view.3d", fill: .white) {
+                                withAnimation(QijiDesign.spring(0.38, 0.82)) { is3D.toggle() }
+                            }
+                            .overlay(alignment: .bottom) {
+                                Text(is3D ? "3D" : "2D")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(QijiDesign.secondaryInk)
+                                    .offset(y: 9)
+                            }
                         }
-                        .buttonStyle(QijiPressStyle(pressedScale: 0.95))
+                        .padding(.trailing, 14)
                     }
+                    .padding(.bottom, min(drawerExpanded ? 475 : 215, geometry.size.height * 0.62))
                 }
-                .padding(.horizontal, 17)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 11)
 
-                mapSummary
-                    .padding(.horizontal, 3)
-                    .padding(.bottom, 6)
+                VStack {
+                    Spacer(minLength: 0)
+                    mapDrawer
+                        .frame(maxWidth: .infinity)
+                        .frame(height: drawerExpanded ? min(geometry.size.height * 0.68, 560) : 218, alignment: .top)
+                        .background(.regularMaterial, in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
+                        .overlay(alignment: .top) {
+                            UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26)
+                                .stroke(.white.opacity(0.82), lineWidth: 1)
+                                .allowsHitTesting(false)
+                        }
+                        .shadow(color: QijiDesign.ink.opacity(0.16), radius: 22, x: 0, y: -5)
+                        .gesture(
+                            DragGesture(minimumDistance: 8)
+                                .onEnded { value in
+                                    let shouldExpand = value.translation.height < -35
+                                    let shouldCollapse = value.translation.height > 35
+                                    withAnimation(QijiDesign.spring(0.38, 0.84)) {
+                                        if shouldExpand { drawerExpanded = true }
+                                        if shouldCollapse { drawerExpanded = false }
+                                    }
+                                }
+                        )
+                }
+                .ignoresSafeArea(edges: .bottom)
             }
         }
         .onChange(of: locationService.latitude) { latitude in
@@ -131,18 +156,120 @@ struct MapHomeView: View {
         } message: {
             Text("请在 iPhone 设置中允许骑迹使用位置。")
         }
-        .confirmationDialog("地图工具", isPresented: $showMapOptions, titleVisibility: .visible) {
-            Button("定位到当前位置") { locationService.locateNow() }
-            Button("离线地图管理") { showOfflineMap = true }
-            Button("刷新楼栋数据") { store.refresh() }
-            Button("取消", role: .cancel) {}
-        }
         .sheet(isPresented: $showOfflineMap) {
             let fallback = CLLocationCoordinate2D(latitude: 28.68, longitude: 115.88)
             let current = locationService.latitude.flatMap { latitude in
                 locationService.longitude.map { longitude in CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
             } ?? area.center ?? fallback
             OfflineMapSheet(service: offlineMapService, center: current)
+        }
+    }
+
+    private var mapDrawer: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Capsule()
+                .fill(QijiDesign.secondaryInk.opacity(0.35))
+                .frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 10)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("地图工具")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(QijiDesign.ink)
+                    Text("楼栋筛选 · 数据管理 · 地图设置")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                }
+                Spacer()
+                Button {
+                    withAnimation(QijiDesign.spring(0.38, 0.82)) { drawerExpanded.toggle() }
+                } label: {
+                    Image(systemName: drawerExpanded ? "chevron.down" : "chevron.up")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(QijiDesign.ink)
+                        .frame(width: 34, height: 34)
+                        .background(.white.opacity(0.8), in: Circle())
+                }
+                .buttonStyle(QijiPressStyle())
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                withAnimation(QijiDesign.spring(0.38, 0.82)) { drawerExpanded = true }
+            }
+
+            HStack(spacing: 7) {
+                ForEach(filters, id: \.self) { filter in
+                    Button {
+                        withAnimation(QijiDesign.spring(0.32, 0.82)) { selectedFilter = filter }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if selectedFilter == filter { Circle().fill(QijiDesign.sky).frame(width: 6, height: 6) }
+                            Text(filter).font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(selectedFilter == filter ? .white : QijiDesign.ink)
+                        .padding(.horizontal, 13).padding(.vertical, 10)
+                        .background(selectedFilter == filter ? QijiDesign.ink : .white.opacity(0.9), in: Capsule())
+                    }
+                    .buttonStyle(QijiPressStyle(pressedScale: 0.96))
+                }
+            }
+
+            if drawerExpanded {
+                HStack(spacing: 10) {
+                    drawerTool(title: "离线地图", subtitle: "下载与管理", symbol: "map") { showOfflineMap = true }
+                    drawerTool(title: "刷新楼栋", subtitle: "同步本地数据", symbol: "arrow.clockwise") { store.refresh() }
+                    drawerTool(title: "地图设置", subtitle: "视角与显示", symbol: "slider.horizontal.3") {
+                        withAnimation(QijiDesign.spring(0.38, 0.82)) { is3D.toggle() }
+                    }
+                }
+                mapSummary
+                    .padding(.horizontal, -3)
+            } else {
+                HStack(spacing: 0) {
+                    drawerMetric(value: "\(store.communities.count)", title: "小区")
+                    Spacer()
+                    drawerMetric(value: "\(store.buildings.count)", title: "楼栋")
+                    Spacer()
+                    drawerMetric(value: "\(store.entrances.count)", title: "入口")
+                    Spacer()
+                    Text("上滑展开工具")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                }
+                .padding(.vertical, 7)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 17)
+        .padding(.bottom, 28)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .clipped()
+    }
+
+    private func drawerTool(title: String, subtitle: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(QijiDesign.blue)
+                    .frame(width: 34, height: 34)
+                    .background(QijiDesign.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 11))
+                Text(title).font(.system(size: 12, weight: .bold)).foregroundStyle(QijiDesign.ink)
+                Text(subtitle).font(.system(size: 9, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(11)
+            .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(QijiPressStyle())
+    }
+
+    private func drawerMetric(value: String, title: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value).font(.system(size: 19, weight: .bold, design: .rounded)).foregroundStyle(QijiDesign.ink)
+            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
         }
     }
 
@@ -266,6 +393,8 @@ struct QijiMapView: UIViewRepresentable {
     let center: CLLocationCoordinate2D?
     let buildings: [MapBuildingLabel]
     let polygons: [MapPolygonLabel]
+    @Binding var is3D: Bool
+    @Binding var resetCameraID: Int
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -281,6 +410,8 @@ struct QijiMapView: UIViewRepresentable {
 
     func updateUIView(_ mapView: MapView, context: Context) {
         context.coordinator.updateCameraIfNeeded(center, on: mapView)
+        context.coordinator.updateCameraMode(is3D: is3D, on: mapView)
+        context.coordinator.resetCameraIfNeeded(resetCameraID, center: center, is3D: is3D, on: mapView)
         context.coordinator.update(buildings: buildings)
         context.coordinator.update(polygons: polygons)
     }
@@ -289,6 +420,8 @@ struct QijiMapView: UIViewRepresentable {
         private var annotationManager: PointAnnotationManager?
         private var polygonManager: PolygonAnnotationManager?
         private var lastCameraCenter: CLLocationCoordinate2D?
+        private var lastCameraMode3D = false
+        private var lastResetCameraID = 0
 
         func updateCameraIfNeeded(_ center: CLLocationCoordinate2D?, on mapView: MapView) {
             guard let center else { return }
@@ -298,7 +431,33 @@ struct QijiMapView: UIViewRepresentable {
                 return
             }
             lastCameraCenter = center
-            mapView.mapboxMap.setCamera(to: CameraOptions(center: center, zoom: 16))
+            mapView.mapboxMap.setCamera(to: CameraOptions(center: center, zoom: 16, pitch: lastCameraMode3D ? 55 : 0))
+        }
+
+        func updateCameraMode(is3D: Bool, on mapView: MapView) {
+            guard lastCameraMode3D != is3D else { return }
+            lastCameraMode3D = is3D
+            let camera = mapView.mapboxMap.cameraState
+            mapView.mapboxMap.setCamera(to: CameraOptions(
+                center: camera.center,
+                zoom: camera.zoom,
+                bearing: camera.bearing,
+                pitch: is3D ? 55 : 0
+            ))
+        }
+
+        func resetCameraIfNeeded(_ resetID: Int, center: CLLocationCoordinate2D?, is3D: Bool, on mapView: MapView) {
+            guard resetID != lastResetCameraID else { return }
+            lastResetCameraID = resetID
+            let target = center ?? mapView.mapboxMap.cameraState.center
+            lastCameraCenter = target
+            lastCameraMode3D = is3D
+            mapView.mapboxMap.setCamera(to: CameraOptions(
+                center: target,
+                zoom: center == nil ? 13 : 16,
+                bearing: 0,
+                pitch: is3D ? 55 : 0
+            ))
         }
 
         func attach(to mapView: MapView) {
