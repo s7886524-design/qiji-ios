@@ -73,7 +73,7 @@ struct MainTabView: View {
             }
             .contentShape(Capsule())
         }
-        .buttonStyle(QijiPressStyle(pressedScale: 0.94))
+        .buttonStyle(QijiPressStyle(pressedScale: 0.965))
     }
 
     @Namespace private var tabNamespace
