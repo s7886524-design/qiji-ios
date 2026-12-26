@@ -40,11 +40,18 @@ struct BuildingsView: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     HStack {
-                                        Text(building.latitude != nil && building.longitude != nil
-                                             ? "已有楼栋坐标"
-                                             : "尚未采集坐标")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(building.latitude != nil && building.longitude != nil
+                                                 ? "已保存楼栋坐标 · \(statusText(building.verification))"
+                                                 : "尚未采集坐标")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                            if let latitude = building.latitude, let longitude = building.longitude {
+                                                Text(String(format: "%.6f, %.6f", latitude, longitude))
+                                                    .font(.system(size: 10, design: .monospaced))
+                                                    .foregroundStyle(.tertiary)
+                                            }
+                                        }
                                         Spacer()
                                         Button {
                                             pendingEntranceBuildingID = nil
@@ -52,7 +59,7 @@ struct BuildingsView: View {
                                             pendingBuildingID = building.id
                                             locationService.locateNow()
                                         } label: {
-                                            Label("采集楼栋", systemImage: "location")
+                                            Label(building.latitude != nil ? "重新校准" : "采集楼栋", systemImage: "location")
                                                 .font(.caption)
                                         }
                                     }
@@ -151,6 +158,12 @@ struct BuildingsView: View {
                 }
 
                 if let buildingID = pendingBuildingID {
+                    guard let accuracy = locationService.horizontalAccuracy, accuracy <= 35 else {
+                        pendingBuildingID = nil
+                        locationErrorMessage = "当前 GPS 精度不足（需要 35 米以内）。楼栋位置偏差通常来自定位漂移，请在楼栋旁空旷处等待定位稳定，再点“重新校准”。"
+                        showLocationError = true
+                        return
+                    }
                     store.updateBuildingCoordinate(buildingID: buildingID, latitude: latitude, longitude: longitude)
                     pendingBuildingID = nil
                 }
