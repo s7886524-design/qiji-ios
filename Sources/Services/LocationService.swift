@@ -5,6 +5,7 @@ import Combine
 final class LocationService: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var latitude: Double?
     @Published private(set) var longitude: Double?
+    @Published private(set) var horizontalAccuracy: CLLocationAccuracy?
     @Published private(set) var authorizationDenied = false
     @Published private(set) var locationUpdateID = UUID()
 
@@ -45,6 +46,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
               location.horizontalAccuracy <= 80 else { return }
         latitude = location.coordinate.latitude
         longitude = location.coordinate.longitude
+        horizontalAccuracy = location.horizontalAccuracy
         locationUpdateID = UUID()
         authorizationDenied = false
     }
