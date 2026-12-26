@@ -13,6 +13,8 @@ struct MapHomeView: View {
     @State private var area = DeliveryArea()
     @StateObject private var locationService = LocationService()
     @StateObject private var store = LocalStore()
+    @StateObject private var offlineMapService = OfflineMapService()
+    @State private var showOfflineMap = false
     @State private var showLocationDenied = false
     @State private var showMapOptions = false
     @State private var selectedFilter = "全部楼栋"
