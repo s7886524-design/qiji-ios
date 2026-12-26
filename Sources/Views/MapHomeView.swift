@@ -129,7 +129,7 @@ struct MapHomeView: View {
                                 .allowsHitTesting(false)
                         }
                         .shadow(color: QijiDesign.ink.opacity(0.16), radius: 22, x: 0, y: -5)
-                        .gesture(
+                        .simultaneousGesture(
                             DragGesture(minimumDistance: 8)
                                 .onEnded { value in
                                     let shouldExpand = value.translation.height < -35
