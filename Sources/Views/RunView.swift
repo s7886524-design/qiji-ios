@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 struct RunView: View {
     @StateObject private var recorder = RunRecorder()
@@ -70,7 +71,8 @@ struct RunView: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.vertical, 8)
                         } else {
-                            ForEach(Array(recorder.savedTracks.suffix(5).reversed().enumerated()), id: \.offset) { _, track in
+                            ForEach(Array(recorder.savedTracks.suffix(5).reversed().enumerated()), id: \.offset) { item in
+                                let track = item.element
                                 if let first = track.first, let last = track.last {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 4) {
