@@ -202,12 +202,9 @@ struct QijiMapView: UIViewRepresentable {
     }
 
     final class Coordinator {
-        private weak var mapView: MapView?
         private var annotationManager: PointAnnotationManager?
-        private var lastCenter: CLLocationCoordinate2D?
 
         func attach(to mapView: MapView) {
-            self.mapView = mapView
             annotationManager = mapView.annotations.makePointAnnotationManager()
             annotationManager?.iconAllowOverlap = true
             annotationManager?.textAllowOverlap = true
@@ -216,7 +213,7 @@ struct QijiMapView: UIViewRepresentable {
         func update(buildings: [MapBuildingLabel]) {
             guard let annotationManager else { return }
             annotationManager.annotations = buildings.map { item in
-                var annotation = PointAnnotation(id: item.id, coordinate: item.coordinate)
+                var annotation = PointAnnotation(coordinate: item.coordinate)
                 annotation.textField = item.number
                 annotation.textColor = StyleColor(UIColor.white)
                 annotation.textHaloColor = StyleColor(UIColor(red: 0.86, green: 0.12, blue: 0.16, alpha: 1))
