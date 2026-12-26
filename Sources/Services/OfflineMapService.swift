@@ -68,7 +68,7 @@ final class OfflineMapService: ObservableObject {
 
     private func startTileDownload(center: CLLocationCoordinate2D, radiusKilometers: Double) {
         let polygon = Polygon(center: center, radius: radiusKilometers * 1_000, vertices: 48)
-        let descriptorOptions = TilesetDescriptorOptions(styleURI: .standard, zoomRange: 10...16)
+        let descriptorOptions = TilesetDescriptorOptions(styleURI: .standard, zoomRange: 10...16, tilesets: nil)
         let descriptor = offlineManager.createTilesetDescriptor(for: descriptorOptions)
         let options = TileRegionLoadOptions(
             geometry: Geometry(polygon),
