@@ -136,7 +136,7 @@ struct RunView: View {
             let from = CLLocation(latitude: pair.0.latitude, longitude: pair.0.longitude)
             let to = CLLocation(latitude: pair.1.latitude, longitude: pair.1.longitude)
             let distance = from.distance(from: to)
-            return total + (distance.isFinite && distance < 500 ? distance : 0)
+            return total + (distance.isFinite && distance < 250 ? distance : 0)
         }
     }
 }
