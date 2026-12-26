@@ -11,6 +11,13 @@ struct MapBuildingLabel: Identifiable {
     let entranceKind: BuildingEntrance.Kind?
 }
 
+struct MapPolygonLabel: Identifiable {
+    let id: String
+    let coordinates: [[Double]]
+    let kind: Kind
+    enum Kind { case community, building }
+}
+
 struct MapHomeView: View {
     @State private var area = DeliveryArea()
     @StateObject private var locationService = LocationService()
@@ -47,13 +54,26 @@ struct MapHomeView: View {
         }
     }
 
+    private var mapPolygons: [MapPolygonLabel] {
+        guard selectedFilter != "待采集" else { return [] }
+        let communities = store.communities.compactMap { item -> MapPolygonLabel? in
+            guard let ring = item.boundary, ring.count >= 3 else { return nil }
+            return MapPolygonLabel(id: "community-\(item.id.uuidString)", coordinates: ring, kind: .community)
+        }
+        let buildings = store.buildings.compactMap { item -> MapPolygonLabel? in
+            guard let ring = item.boundary, ring.count >= 3 else { return nil }
+            return MapPolygonLabel(id: "building-\(item.id.uuidString)", coordinates: ring, kind: .building)
+        }
+        return communities + buildings
+    }
+
     private var pendingBuildings: [DeliveryBuilding] {
         store.buildings.filter { $0.latitude == nil || $0.longitude == nil }
     }
 
     var body: some View {
         ZStack(alignment: .top) {
-            QijiMapView(center: area.center, buildings: mapBuildings)
+            QijiMapView(center: area.center, buildings: mapBuildings, polygons: mapPolygons)
                 .ignoresSafeArea()
 
             VStack(spacing: 10) {
@@ -214,6 +234,7 @@ struct MapHomeView: View {
 struct QijiMapView: UIViewRepresentable {
     let center: CLLocationCoordinate2D?
     let buildings: [MapBuildingLabel]
+    let polygons: [MapPolygonLabel]
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -223,6 +244,7 @@ struct QijiMapView: UIViewRepresentable {
         let mapView = MapView(frame: .zero, mapInitOptions: MapInitOptions(cameraOptions: camera))
         context.coordinator.attach(to: mapView)
         context.coordinator.update(buildings: buildings)
+        context.coordinator.update(polygons: polygons)
         return mapView
     }
 
@@ -231,18 +253,43 @@ struct QijiMapView: UIViewRepresentable {
             mapView.mapboxMap.setCamera(to: CameraOptions(center: center, zoom: 16))
         }
         context.coordinator.update(buildings: buildings)
+        context.coordinator.update(polygons: polygons)
     }
 
     final class Coordinator {
         private var annotationManager: PointAnnotationManager?
+        private var polygonManager: PolygonAnnotationManager?
 
         func attach(to mapView: MapView) {
             mapView.location.options.puckType = .puck2D()
             annotationManager = mapView.annotations.makePointAnnotationManager()
+            polygonManager = mapView.annotations.makePolygonAnnotationManager()
             annotationManager?.iconAllowOverlap = true
             annotationManager?.textAllowOverlap = true
         }
 
+        func update(polygons: [MapPolygonLabel]) {
+            guard let polygonManager else { return }
+            polygonManager.annotations = polygons.compactMap { item in
+                let coordinates = item.coordinates.compactMap { pair -> CLLocationCoordinate2D? in
+                    guard pair.count >= 2, pair[0].isFinite, pair[1].isFinite,
+                          (-180...180).contains(pair[0]), (-90...90).contains(pair[1]) else { return nil }
+                    return CLLocationCoordinate2D(latitude: pair[1], longitude: pair[0])
+                }
+                guard coordinates.count >= 3 else { return nil }
+                var ring = coordinates
+                if let first = ring.first, let last = ring.last,
+                   first.latitude != last.latitude || first.longitude != last.longitude { ring.append(first) }
+                let color: UIColor = item.kind == .community
+                    ? UIColor(red: 0.12, green: 0.48, blue: 0.88, alpha: 1)
+                    : UIColor(red: 0.95, green: 0.34, blue: 0.16, alpha: 1)
+                var annotation = PolygonAnnotation(polygon: Polygon(outerRing: Ring(coordinates: ring)))
+                annotation.fillColor = StyleColor(color)
+                annotation.fillOpacity = item.kind == .community ? 0.10 : 0.28
+                annotation.fillOutlineColor = StyleColor(color)
+                return annotation
+            }
+        }
         func update(buildings: [MapBuildingLabel]) {
             guard let annotationManager else { return }
             annotationManager.annotations = buildings.map { item in
