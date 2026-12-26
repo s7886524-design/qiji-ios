@@ -21,6 +21,8 @@ struct ResidentialCommunity: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var name: String
     var notes: String = ""
+    // GeoJSON outer ring: each point is [longitude, latitude].
+    var boundary: [[Double]]? = nil
 }
 
 struct DeliveryBuilding: Identifiable, Codable, Equatable {
@@ -38,6 +40,8 @@ struct DeliveryBuilding: Identifiable, Codable, Equatable {
     var longitude: Double?
     var verification: Verification = .needsReview
     var notes: String = ""
+    // GeoJSON outer ring: each point is [longitude, latitude].
+    var boundary: [[Double]]? = nil
 }
 
 struct BuildingEntrance: Identifiable, Codable, Equatable {
