@@ -23,7 +23,7 @@ struct QijiPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? pressedScale : 1)
-            .animation(QijiDesign.spring(0.24, 0.68), value: configuration.isPressed)
+            .animation(QijiDesign.spring(0.26, 0.80), value: configuration.isPressed)
     }
 }
 
