@@ -44,7 +44,7 @@ struct MixedRouteMapPreview: UIViewRepresentable {
             }
             lineManager.annotations = annotations
 
-            let coordinates = legs.flatMap(\.coordinates)
+            let coordinates = legs.flatMap { $0.coordinates }
             guard coordinates.count >= 2, let mapView else { return }
             let referenceCamera = CameraOptions(zoom: 12)
             if let fittedCamera = try? mapView.mapboxMap.camera(
