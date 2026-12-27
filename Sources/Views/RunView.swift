@@ -127,7 +127,7 @@ struct RunView: View {
                 Circle()
                     .fill(recorder.isRecording ? QijiDesign.sky : .white.opacity(0.45))
                     .frame(width: 7, height: 7)
-                Text(recorder.isRecording ? "GPS 记录中" : "等待开始")
+                Text(recorder.isRecording ? "定位记录中" : "等待开始")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.82))
                 Spacer()
