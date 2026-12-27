@@ -166,7 +166,7 @@ struct OrdersView: View {
             waitingForRouteLocation = false
             Task { await buildMixedRoute(start: nil) }
         }
-        .onChange(of: selectedImage) { item in
+        .onChange(of: selectedImage) { _, item in
             guard let item else { return }
             Task { await importScreenshot(item) }
         }
@@ -551,7 +551,14 @@ struct OrdersView: View {
                 errorMessage = "没有识别到有效的订单号和收货地址，请换一张清晰完整的截图。"
                 return
             }
+            let previousCount = store.orders.count
             store.saveOrders(result)
+            let importedCount = store.orders.count - previousCount
+            if importedCount > 0 {
+                errorMessage = "成功导入 \(importedCount) 笔订单，已自动保存。"
+            } else {
+                errorMessage = "识别到 \(result.count) 笔订单，但订单号均已存在，没有重复导入。"
+            }
             selectedImage = nil
         } catch {
             errorMessage = error.localizedDescription
