@@ -32,20 +32,13 @@ struct BuildingsView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("DELIVERY DATABASE")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .tracking(1.5)
-                            .foregroundStyle(QijiDesign.blue)
                         Text("楼栋档案")
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(QijiDesign.ink)
-                        Text("管理小区、楼栋位置与配送入口")
-                            .font(.system(size: 13))
-                            .foregroundStyle(QijiDesign.secondaryInk)
-                    }
+                                            }
                     Spacer()
                     Button { showGeoJSONImporter = true } label: {
                         Image(systemName: "square.and.arrow.down")
@@ -150,8 +143,8 @@ struct BuildingsView: View {
                     .buttonStyle(QijiPressStyle())
                 }
             }
-            .padding(.horizontal, 17)
-            .padding(.top, 20)
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
             .padding(.bottom, 22)
         }
         .background(QijiDesign.canvas.ignoresSafeArea())
