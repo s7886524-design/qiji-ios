@@ -95,8 +95,6 @@ struct OrdersView: View {
                                             .lineLimit(3)
                                     }
                                     Spacer(minLength: 8)
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(.green)
                                 }
                                 HStack {
                                     Spacer()
