@@ -39,6 +39,7 @@ struct MapHomeView: View {
     @State private var routeLegs: [MixedModeRouteLeg] = []
     @State private var routeMessage = ""
     @State private var selectedPlaceTitle = ""
+    @State private var selectedPlaceCoordinate: CLLocationCoordinate2D?
 
     private let placeSearchService = MapPlaceSearchService()
     private let mixedRoutingService = MixedModeRoutingService()
@@ -238,7 +239,11 @@ struct MapHomeView: View {
         }
         .onChange(of: locationService.latitude) { latitude in
             guard let latitude, let longitude = locationService.longitude else { return }
-            area.setCenter(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+            let current = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            area.setCenter(current)
+            if let destination = selectedPlaceCoordinate, routeLegs.isEmpty {
+                Task { await planRoute(from: current, to: destination, title: selectedPlaceTitle) }
+            }
         }
         .onChange(of: locationService.authorizationDenied) { denied in
             showLocationDenied = denied
@@ -509,6 +514,7 @@ struct MapHomeView: View {
     @MainActor
     private func choosePlace(_ place: MapPlaceResult) {
         selectedPlaceTitle = place.name
+        selectedPlaceCoordinate = place.coordinate
         searchText = place.name
         placeResults = []
         area.setCenter(place.coordinate)
@@ -516,30 +522,33 @@ struct MapHomeView: View {
         routeLegs = []
         guard let latitude = locationService.latitude,
               let longitude = locationService.longitude else {
-            routeMessage = "已定位目的地。请先开启定位，再规划骑行与步行路线。"
+            routeMessage = "已定位目的地，正在获取当前位置…"
             locationService.locateNow()
             return
         }
-        routeMessage = "正在计算最近可行路线…"
         let start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-        Task {
-            do {
-                let legs = try await mixedRoutingService.buildToDestination(
-                    from: start,
-                    destination: place.coordinate,
-                    destinationTitle: place.name,
-                    entrances: store.entrances
-                )
-                await MainActor.run {
-                    routeLegs = legs
-                    routeMessage = legs.isEmpty ? "没有找到可行路线，请换一个目的地试试。" : "已按附近已采集入口衔接骑行与步行路段。"
-                }
-            } catch {
-                await MainActor.run {
-                    routeMessage = error.localizedDescription
-                    routeLegs = []
-                }
-            }
+        Task { await planRoute(from: start, to: place.coordinate, title: place.name) }
+    }
+
+    @MainActor
+    private func planRoute(
+        from start: CLLocationCoordinate2D,
+        to destination: CLLocationCoordinate2D,
+        title: String
+    ) async {
+        routeMessage = "正在计算最近可行路线…"
+        do {
+            let legs = try await mixedRoutingService.buildToDestination(
+                from: start,
+                destination: destination,
+                destinationTitle: title,
+                entrances: store.entrances
+            )
+            routeLegs = legs
+            routeMessage = legs.isEmpty ? "没有找到可行路线，请换一个目的地试试。" : "已按附近已采集入口衔接骑行与步行路段。"
+        } catch {
+            routeMessage = error.localizedDescription
+            routeLegs = []
         }
     }
 
