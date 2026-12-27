@@ -486,6 +486,24 @@ struct MapHomeView: View {
                     .foregroundStyle(QijiDesign.ink)
             }
             .font(.system(size: 10, weight: .semibold))
+            ForEach(Array(routeLegs.enumerated()), id: \.offset) { _, leg in
+                VStack(alignment: .leading, spacing: 5) {
+                    Label("\(leg.fromTitle) → \(leg.toTitle)", systemImage: leg.mode.symbol)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(leg.mode == .cycling ? QijiDesign.blue : Color.green)
+                    Text(String(format: "%.0f 米 · 约 %.0f 分钟", leg.distanceMeters, leg.durationSeconds / 60))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                    ForEach(Array(leg.instructions.prefix(3).enumerated()), id: \.offset) { _, instruction in
+                        Text(instruction)
+                            .font(.system(size: 10))
+                            .foregroundStyle(QijiDesign.ink.opacity(0.82))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 5)
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
