@@ -11,6 +11,8 @@ struct OrdersView: View {
     @State private var mixedRoutePlan: MixedModeRoutePlan?
     @State private var isBuildingRoute = false
     @State private var waitingForRouteLocation = false
+    @State private var editingOrder: DeliveryOrder?
+    @State private var orderPendingDeletion: DeliveryOrder?
     private let routingService = MixedModeRoutingService()
 
     var body: some View {
@@ -97,19 +99,46 @@ struct OrdersView: View {
                         emptyOrdersHint("还没有订单。导入一张配送截图，核对后即可保存。")
                     } else {
                         ForEach(store.orders) { order in
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Text(order.orderNumber.isEmpty ? "单号待补" : order.orderNumber)
-                                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(QijiDesign.ink)
-                                    Spacer()
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(alignment: .top) {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Text(order.orderNumber.isEmpty ? "单号待补" : order.orderNumber)
+                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(QijiDesign.ink)
+                                        Text(order.address)
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(QijiDesign.secondaryInk)
+                                            .lineLimit(3)
+                                    }
+                                    Spacer(minLength: 8)
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(.green)
                                 }
-                                Text([order.community, order.building, order.room, order.address].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(QijiDesign.secondaryInk)
-                                    .lineLimit(2)
+                                HStack(spacing: 9) {
+                                    Spacer()
+                                    Button {
+                                        editingOrder = order
+                                    } label: {
+                                        Label("编辑", systemImage: "pencil")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(QijiDesign.blue)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 8)
+                                            .background(QijiDesign.blue.opacity(0.09), in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                    Button {
+                                        orderPendingDeletion = order
+                                    } label: {
+                                        Label("删除", systemImage: "trash")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(QijiDesign.red)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 8)
+                                            .background(QijiDesign.red.opacity(0.09), in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
                             .padding(13)
                             .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -144,6 +173,35 @@ struct OrdersView: View {
         .alert("提示", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("知道了", role: .cancel) { errorMessage = nil }
         } message: { Text(errorMessage ?? "") }
+        .sheet(item: $editingOrder) { order in
+            OrderEditorSheet(order: order) { updated in
+                guard store.updateOrder(updated) else {
+                    errorMessage = "这个订单号已经存在，请检查后再保存。"
+                    return false
+                }
+                mixedRoutePlan = nil
+                return true
+            }
+        }
+        .confirmationDialog(
+            "确定删除这笔订单？",
+            isPresented: Binding(
+                get: { orderPendingDeletion != nil },
+                set: { if !$0 { orderPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除订单", role: .destructive) {
+                if let order = orderPendingDeletion {
+                    store.deleteOrder(id: order.id)
+                    mixedRoutePlan = nil
+                }
+                orderPendingDeletion = nil
+            }
+            Button("取消", role: .cancel) { orderPendingDeletion = nil }
+        } message: {
+            Text("删除后无法恢复，订单将从停靠点和路线规划中一并移除。")
+        }
     }
 
     private var screenshotImportCard: some View {
@@ -498,5 +556,82 @@ struct OrdersView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+
+private struct OrderEditorSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let order: DeliveryOrder
+    let onSave: (DeliveryOrder) -> Bool
+
+    @State private var orderNumber: String
+    @State private var address: String
+    @State private var validationMessage: String?
+
+    init(order: DeliveryOrder, onSave: @escaping (DeliveryOrder) -> Bool) {
+        self.order = order
+        self.onSave = onSave
+        _orderNumber = State(initialValue: order.orderNumber)
+        _address = State(initialValue: order.address)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("订单号")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                    TextField("输入订单号", text: $orderNumber)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(.system(size: 15, weight: .medium))
+                        .padding(14)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("收货地址")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(QijiDesign.secondaryInk)
+                    TextField("输入完整收货地址", text: $address, axis: .vertical)
+                        .lineLimit(3...6)
+                        .font(.system(size: 15))
+                        .padding(14)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                }
+                if let validationMessage {
+                    Text(validationMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(QijiDesign.red)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(18)
+            .background(QijiDesign.canvas.ignoresSafeArea())
+            .navigationTitle("编辑订单")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        let cleanAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !cleanAddress.isEmpty else {
+                            validationMessage = "请填写收货地址。"
+                            return
+                        }
+                        var updated = order
+                        updated.orderNumber = orderNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+                        updated.address = cleanAddress
+                        if onSave(updated) { dismiss() }
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
