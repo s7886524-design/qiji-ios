@@ -25,12 +25,6 @@ struct OrdersView: View {
                             .foregroundStyle(QijiDesign.ink)
                     }
                     Spacer()
-                    Text("\(store.orders.count) 已保存")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(QijiDesign.ink)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.white, in: Capsule())
                 }
 
                 screenshotImportCard
@@ -104,30 +98,26 @@ struct OrdersView: View {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(.green)
                                 }
-                                HStack(spacing: 9) {
+                                HStack {
                                     Spacer()
-                                    Button {
-                                        editingOrder = order
+                                    Menu {
+                                        Button {
+                                            editingOrder = order
+                                        } label: {
+                                            Label("编辑订单", systemImage: "pencil")
+                                        }
+                                        Button(role: .destructive) {
+                                            orderPendingDeletion = order
+                                        } label: {
+                                            Label("删除订单", systemImage: "trash")
+                                        }
                                     } label: {
-                                        Label("编辑", systemImage: "pencil")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(QijiDesign.blue)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(QijiDesign.blue.opacity(0.09), in: Capsule())
+                                        Image(systemName: "ellipsis")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(QijiDesign.secondaryInk)
+                                            .frame(width: 34, height: 28)
+                                            .contentShape(Rectangle())
                                     }
-                                    .buttonStyle(.plain)
-                                    Button {
-                                        orderPendingDeletion = order
-                                    } label: {
-                                        Label("删除", systemImage: "trash")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(QijiDesign.coral)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(QijiDesign.coral.opacity(0.09), in: Capsule())
-                                    }
-                                    .buttonStyle(.plain)
                                 }
                             }
                             .padding(13)
@@ -204,9 +194,6 @@ struct OrdersView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("导入配送截图")
                         .font(.system(size: 17, weight: .bold))
-                    Text("选择一张完整订单截图 · 本地 OCR")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.78))
                 }
                 Spacer()
                 Image(systemName: "arrow.up.right")
@@ -221,14 +208,6 @@ struct OrdersView: View {
         }
         .disabled(isRecognizing)
         .buttonStyle(QijiPressStyle(pressedScale: 0.985))
-        .overlay(alignment: .bottomTrailing) {
-            Text("仅单张导入")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.65))
-                .padding(.trailing, 16)
-                .padding(.bottom, 9)
-                .allowsHitTesting(false)
-        }
     }
 
     private func draftEditor(order: Binding<DeliveryOrder>) -> some View {
