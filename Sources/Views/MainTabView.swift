@@ -29,6 +29,7 @@ struct MainTabView: View {
                 tabButton(index: 1, title: "订单", symbol: "doc.text.viewfinder")
                 tabButton(index: 2, title: "楼栋", symbol: "building.2.fill")
                 tabButton(index: 3, title: "跑单", symbol: "bicycle")
+                tabButton(index: 4, title: "设置", symbol: "gearshape")
             }
             .padding(7)
             .background(.ultraThinMaterial, in: Capsule())
