@@ -6,20 +6,13 @@ struct RunView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 21) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("ACTIVITY / TRACKING")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .tracking(1.5)
-                            .foregroundStyle(QijiDesign.blue)
                         Text("跑单记录")
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(QijiDesign.ink)
-                        Text("记录每一次配送轨迹与里程")
-                            .font(.system(size: 13))
-                            .foregroundStyle(QijiDesign.secondaryInk)
-                    }
+                                            }
                     Spacer()
                     Text(recorder.isRecording ? "正在记录" : "本机记录")
                         .font(.system(size: 10, weight: .semibold))
@@ -104,8 +97,8 @@ struct RunView: View {
                 }
                 .padding(.horizontal, 3)
             }
-            .padding(.horizontal, 17)
-            .padding(.top, 20)
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
             .padding(.bottom, 22)
         }
         .background(QijiDesign.canvas.ignoresSafeArea())
@@ -138,11 +131,7 @@ struct RunView: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("TODAY · DELIVERY")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .tracking(1.4)
-                        .foregroundStyle(.white.opacity(0.62))
-                    Text(recorder.isRecording ? "正在记录本次跑单" : "准备开始跑单")
+                                        Text(recorder.isRecording ? "正在记录本次跑单" : "准备开始跑单")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(.white)
                     Text(recorder.isRecording ? "轨迹正在本机持续保存" : "开始后自动记录配送轨迹")
@@ -169,11 +158,7 @@ struct RunView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.82))
                 Spacer()
-                Text(recorder.isRecording ? "LIVE" : "READY")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .tracking(1)
-                    .foregroundStyle(.white.opacity(0.7))
-            }
+                            }
         }
         .padding(21)
         .background {
