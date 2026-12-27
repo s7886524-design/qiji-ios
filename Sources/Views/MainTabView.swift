@@ -42,6 +42,7 @@ struct MainTabView: View {
                     .ignoresSafeArea(edges: .bottom)
             }
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .tint(QijiDesign.blue)
         .background(QijiDesign.canvas.ignoresSafeArea())
     }
