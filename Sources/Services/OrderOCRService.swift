@@ -1,12 +1,17 @@
 import Foundation
 import Vision
 import UIKit
+import ImageIO
 
 enum OrderOCRService {
     static func recognize(in imageData: Data) async throws -> [DeliveryOrder] {
-        guard let image = UIImage(data: imageData)?.cgImage else {
-            throw NSError(domain: "QijiOCR", code: 1, userInfo: [NSLocalizedDescriptionKey: "无法读取这张图片"])
+        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            throw NSError(domain: "QijiOCR", code: 1, userInfo: [NSLocalizedDescriptionKey: "无法读取这张图片，请重新选择原始截图。"])
         }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let orientationValue = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value ?? 1
+        let orientation = CGImagePropertyOrientation(rawValue: orientationValue) ?? .up
 
         let observations: [VNRecognizedTextObservation] = try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -14,9 +19,9 @@ enum OrderOCRService {
                 request.recognitionLevel = .accurate
                 request.usesLanguageCorrection = true
                 request.recognitionLanguages = ["zh-Hans", "en-US"]
-                request.minimumTextHeight = 0.004
+                request.minimumTextHeight = 0.003
                 do {
-                    try VNImageRequestHandler(cgImage: image).perform([request])
+                    try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
                     continuation.resume(returning: request.results ?? [])
                 } catch {
                     continuation.resume(throwing: error)
