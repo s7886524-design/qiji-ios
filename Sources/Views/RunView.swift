@@ -12,7 +12,7 @@ struct RunView: View {
                         Text("跑单记录")
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(QijiDesign.ink)
-                                            }
+                    }
                     Spacer()
                     Text(recorder.isRecording ? "正在记录" : "本机记录")
                         .font(.system(size: 10, weight: .semibold))
