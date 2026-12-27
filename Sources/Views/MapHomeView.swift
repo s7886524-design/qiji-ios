@@ -65,7 +65,7 @@ struct MapHomeView: View {
                 coordinate: coordinate,
                 isEntrance: false,
                 entranceKind: nil,
-                isEditable: building.boundary != nil
+                isEditable: true
             )
         } + store.entrances.compactMap { entrance in
             guard store.buildings.contains(where: { $0.id == entrance.buildingID }) else { return nil }
@@ -221,17 +221,6 @@ struct MapHomeView: View {
                                 .allowsHitTesting(false)
                         }
                         .shadow(color: QijiDesign.ink.opacity(0.16), radius: 22, x: 0, y: -5)
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 8)
-                                .onEnded { value in
-                                    let shouldExpand = value.translation.height < -35
-                                    let shouldCollapse = value.translation.height > 35
-                                    withAnimation(QijiDesign.spring(0.38, 0.84)) {
-                                        if shouldExpand { drawerExpanded = true }
-                                        if shouldCollapse { drawerExpanded = false }
-                                    }
-                                }
-                        )
                 }
                 .ignoresSafeArea(edges: .bottom)
             }
@@ -279,19 +268,30 @@ struct MapHomeView: View {
     }
 
     private var mapDrawer: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(spacing: 0) {
             Capsule()
-                .fill(QijiDesign.secondaryInk.opacity(0.35))
-                .frame(width: 36, height: 5)
+                .fill(QijiDesign.secondaryInk.opacity(0.38))
+                .frame(width: 38, height: 5)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 10)
+                .frame(height: 28)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 6)
+                        .onEnded { value in
+                            if value.translation.height < -24 {
+                                withAnimation(QijiDesign.spring(0.38, 0.84)) { drawerExpanded = true }
+                            } else if value.translation.height > 24 {
+                                withAnimation(QijiDesign.spring(0.38, 0.84)) { drawerExpanded = false }
+                            }
+                        }
+                )
 
-            HStack {
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("地图工具")
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(QijiDesign.ink)
-                    Text("楼栋筛选 · 数据管理 · 地图设置")
+                    Text("楼栋筛选 · 数据管理")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(QijiDesign.secondaryInk)
                 }
@@ -302,63 +302,67 @@ struct MapHomeView: View {
                     Image(systemName: drawerExpanded ? "chevron.down" : "chevron.up")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(QijiDesign.ink)
-                        .frame(width: 34, height: 34)
-                        .background(.white.opacity(0.8), in: Circle())
+                        .frame(width: 36, height: 36)
+                        .background(.white.opacity(0.86), in: Circle())
                 }
                 .buttonStyle(QijiPressStyle())
             }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                withAnimation(QijiDesign.spring(0.38, 0.82)) { drawerExpanded = true }
-            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 12)
 
-            HStack(spacing: 7) {
-                ForEach(filters, id: \.self) { filter in
-                    Button {
-                        withAnimation(QijiDesign.spring(0.32, 0.82)) { selectedFilter = filter }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if selectedFilter == filter { Circle().fill(QijiDesign.sky).frame(width: 6, height: 6) }
-                            Text(filter).font(.system(size: 11, weight: .semibold))
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 8) {
+                        ForEach(filters, id: \.self) { filter in
+                            Button {
+                                withAnimation(QijiDesign.spring(0.32, 0.82)) { selectedFilter = filter }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if selectedFilter == filter {
+                                        Circle().fill(QijiDesign.sky).frame(width: 6, height: 6)
+                                    }
+                                    Text(filter)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
+                                }
+                                .foregroundStyle(selectedFilter == filter ? .white : QijiDesign.ink)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 38)
+                                .background(selectedFilter == filter ? QijiDesign.ink : .white.opacity(0.92), in: Capsule())
+                            }
+                            .buttonStyle(QijiPressStyle(pressedScale: 0.97))
                         }
-                        .foregroundStyle(selectedFilter == filter ? .white : QijiDesign.ink)
-                        .padding(.horizontal, 13).padding(.vertical, 10)
-                        .background(selectedFilter == filter ? QijiDesign.ink : .white.opacity(0.9), in: Capsule())
                     }
-                    .buttonStyle(QijiPressStyle(pressedScale: 0.96))
-                }
-            }
 
-            if drawerExpanded {
-                HStack(spacing: 10) {
-                    drawerTool(title: "离线地图", subtitle: "下载与管理", symbol: "map") { showOfflineMap = true }
-                    drawerTool(title: "刷新楼栋", subtitle: "同步本地数据", symbol: "arrow.clockwise") { store.refresh() }
-                    drawerTool(title: "地图设置", subtitle: "视角与显示", symbol: "slider.horizontal.3") {
-                        withAnimation(QijiDesign.spring(0.38, 0.82)) { is3D.toggle() }
+                    if drawerExpanded {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            drawerTool(title: "离线地图", subtitle: "下载与管理", symbol: "map") { showOfflineMap = true }
+                            drawerTool(title: "刷新楼栋", subtitle: "更新本地数据", symbol: "arrow.clockwise") { store.refresh() }
+                            drawerTool(title: "地图视角", subtitle: is3D ? "切换为 2D" : "切换为 3D", symbol: "view.3d") {
+                                withAnimation(QijiDesign.spring(0.38, 0.82)) { is3D.toggle() }
+                            }
+                        }
+                        mapSummary
+                    } else {
+                        HStack(spacing: 0) {
+                            drawerMetric(value: "\(store.communities.count)", title: "小区")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            drawerMetric(value: "\(store.buildings.count)", title: "楼栋")
+                                .frame(maxWidth: .infinity, alignment: .center)
+                            drawerMetric(value: "\(store.entrances.count)", title: "入口")
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                        .padding(.vertical, 5)
                     }
                 }
-                mapSummary
-                    .padding(.horizontal, -3)
-            } else {
-                HStack(spacing: 0) {
-                    drawerMetric(value: "\(store.communities.count)", title: "小区")
-                    Spacer()
-                    drawerMetric(value: "\(store.buildings.count)", title: "楼栋")
-                    Spacer()
-                    drawerMetric(value: "\(store.entrances.count)", title: "入口")
-                    Spacer()
-                    Text("上滑展开工具")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(QijiDesign.secondaryInk)
-                }
-                .padding(.vertical, 7)
+                .padding(.horizontal, 18)
+                .padding(.top, 2)
+                .padding(.bottom, 26)
             }
-            Spacer(minLength: 0)
+            .scrollDisabled(!drawerExpanded)
         }
-        .padding(.horizontal, 17)
-        .padding(.bottom, 28)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .clipped()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func drawerTool(title: String, subtitle: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -373,8 +377,9 @@ struct MapHomeView: View {
                 Text(subtitle).font(.system(size: 9, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 102, alignment: .topLeading)
             .padding(11)
-            .background(.white.opacity(0.76), in: RoundedRectangle(cornerRadius: 16))
+            .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(QijiPressStyle())
     }
@@ -435,12 +440,10 @@ struct MapHomeView: View {
                 drawerMetric(value: "\(store.entrances.count)", title: "入口")
             }
         }
-        .padding(.horizontal, 17)
+        .padding(.horizontal, 15)
         .padding(.vertical, 15)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).stroke(.white.opacity(0.8), lineWidth: 1))
-        .shadow(color: QijiDesign.ink.opacity(0.13), radius: 22, x: 0, y: 7)
-        .padding(.horizontal, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.78), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func summaryItem(value: String, title: String) -> some View {
@@ -591,7 +594,7 @@ struct QijiMapView: UIViewRepresentable {
                 annotation.textHaloWidth = item.isEntrance ? 3 : 4
                 annotation.textSize = item.isEntrance ? 10 : (item.isEditable ? 15 : 13)
                 if item.isEditable {
-                    annotation = annotation.onTapGesture { _ in
+                    annotation.tapHandler = { _ in
                         onBuildingTap(item.id)
                         return true
                     }
