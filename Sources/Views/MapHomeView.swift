@@ -1,6 +1,7 @@
 import SwiftUI
 import CoreLocation
 import MapboxMaps
+import MapKit
 import UIKit
 
 struct MapBuildingLabel: Identifiable {
@@ -32,6 +33,15 @@ struct MapHomeView: View {
     @State private var selectedFilter = "全部定位"
     @State private var selectedBuildingID: UUID?
     @State private var editBuildingNumber = ""
+    @State private var searchText = ""
+    @State private var placeResults: [MapPlaceResult] = []
+    @State private var isSearchingPlaces = false
+    @State private var routeLegs: [MixedModeRouteLeg] = []
+    @State private var routeMessage = ""
+    @State private var selectedPlaceTitle = ""
+
+    private let placeSearchService = MapPlaceSearchService()
+    private let mixedRoutingService = MixedModeRoutingService()
 
     private let filters = ["全部定位", "已定位", "已采集"]
 
@@ -168,6 +178,7 @@ struct MapHomeView: View {
                     polygons: mapPolygons,
                     is3D: $is3D,
                     resetCameraID: $cameraResetID,
+                    routeLegs: routeLegs,
                     onBuildingTap: { rawID in
                         guard let id = UUID(uuidString: rawID),
                               let building = store.buildings.first(where: { $0.id == id }) else { return }
@@ -269,6 +280,8 @@ struct MapHomeView: View {
 
     private var mapDrawer: some View {
         VStack(spacing: 0) {
+            placeSearchBar
+
             Capsule()
                 .fill(QijiDesign.secondaryInk.opacity(0.38))
                 .frame(width: 38, height: 5)
@@ -312,6 +325,48 @@ struct MapHomeView: View {
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
+                    if isSearchingPlaces {
+                        HStack(spacing: 8) {
+                            ProgressView().tint(QijiDesign.blue)
+                            Text("正在搜索地点…").font(.system(size: 11, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
+                        }
+                    }
+                    if !routeMessage.isEmpty {
+                        Text(routeMessage)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(QijiDesign.secondaryInk)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if !placeResults.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(placeResults) { place in
+                                Button { choosePlace(place) } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "mappin.and.ellipse")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(QijiDesign.blue)
+                                            .frame(width: 32, height: 32)
+                                            .background(QijiDesign.blue.opacity(0.09), in: Circle())
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(place.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(QijiDesign.ink).lineLimit(1)
+                                            Text(place.address.isEmpty ? "地图搜索结果" : place.address).font(.system(size: 10)).foregroundStyle(QijiDesign.secondaryInk).lineLimit(1)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "arrow.up.left").font(.system(size: 10, weight: .bold)).foregroundStyle(QijiDesign.secondaryInk)
+                                    }
+                                    .padding(.vertical, 9)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if place.id != placeResults.last?.id { Divider().overlay(QijiDesign.secondaryInk.opacity(0.10)) }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    }
+                    if !routeLegs.isEmpty {
+                        routeOverview
+                    }
                     HStack(spacing: 8) {
                         ForEach(filters, id: \.self) { filter in
                             Button {
@@ -363,6 +418,129 @@ struct MapHomeView: View {
             .scrollDisabled(!drawerExpanded)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var placeSearchBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(QijiDesign.blue)
+            TextField("搜索地点、小区、道路或楼栋", text: $searchText)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(QijiDesign.ink)
+                .submitLabel(.search)
+                .onSubmit { Task { await performPlaceSearch() } }
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                    placeResults = []
+                    routeMessage = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(QijiDesign.secondaryInk)
+                }
+                .buttonStyle(.plain)
+            }
+            Button {
+                Task { await performPlaceSearch() }
+            } label: {
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(QijiDesign.blue, in: Circle())
+            }
+            .buttonStyle(QijiPressStyle(pressedScale: 0.94))
+            .disabled(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSearchingPlaces)
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 7)
+        .frame(height: 46)
+        .background(.white.opacity(0.96), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(QijiDesign.secondaryInk.opacity(0.10), lineWidth: 1))
+        .padding(.horizontal, 16)
+        .padding(.top, 9)
+        .padding(.bottom, 3)
+    }
+
+    private var routeOverview: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("混合路线").font(.system(size: 13, weight: .bold)).foregroundStyle(QijiDesign.ink)
+                Spacer()
+                Text(selectedPlaceTitle).font(.system(size: 10, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk).lineLimit(1)
+            }
+            HStack(spacing: 14) {
+                let cycling = routeLegs.filter { $0.mode == .cycling }
+                let walking = routeLegs.filter { $0.mode == .walking }
+                Label("\(cycling.count) 段骑行", systemImage: "bicycle")
+                    .foregroundStyle(QijiDesign.blue)
+                Label("\(walking.count) 段步行", systemImage: "figure.walk")
+                    .foregroundStyle(Color.green)
+                Spacer()
+                Text(String(format: "%.1f km", routeLegs.reduce(0) { $0 + $1.distanceMeters } / 1000))
+                    .foregroundStyle(QijiDesign.ink)
+            }
+            .font(.system(size: 10, weight: .semibold))
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.84), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+    }
+
+    @MainActor
+    private func performPlaceSearch() async {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        isSearchingPlaces = true
+        routeMessage = ""
+        do {
+            let center = locationService.latitude.flatMap { latitude in
+                locationService.longitude.map { CLLocationCoordinate2D(latitude: latitude, longitude: $0) }
+            } ?? area.center
+            placeResults = try await placeSearchService.search(query, near: center)
+            if placeResults.isEmpty { routeMessage = "没有找到地点，试试更完整的名称。" }
+        } catch {
+            routeMessage = "地点搜索失败，请检查网络后重试。"
+            placeResults = []
+        }
+        isSearchingPlaces = false
+    }
+
+    @MainActor
+    private func choosePlace(_ place: MapPlaceResult) {
+        selectedPlaceTitle = place.name
+        searchText = place.name
+        placeResults = []
+        area.setCenter(place.coordinate)
+        cameraResetID += 1
+        routeLegs = []
+        guard let latitude = locationService.latitude,
+              let longitude = locationService.longitude else {
+            routeMessage = "已定位目的地。请先开启定位，再规划骑行与步行路线。"
+            locationService.locateNow()
+            return
+        }
+        routeMessage = "正在计算最近可行路线…"
+        let start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        Task {
+            do {
+                let legs = try await mixedRoutingService.buildToDestination(
+                    from: start,
+                    destination: place.coordinate,
+                    destinationTitle: place.name,
+                    entrances: store.entrances
+                )
+                await MainActor.run {
+                    routeLegs = legs
+                    routeMessage = legs.isEmpty ? "没有找到可行路线，请换一个目的地试试。" : "已按附近已采集入口衔接骑行与步行路段。"
+                }
+            } catch {
+                await MainActor.run {
+                    routeMessage = error.localizedDescription
+                    routeLegs = []
+                }
+            }
+        }
     }
 
     private func drawerTool(title: String, subtitle: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -470,6 +648,7 @@ struct QijiMapView: UIViewRepresentable {
     let polygons: [MapPolygonLabel]
     @Binding var is3D: Bool
     @Binding var resetCameraID: Int
+    let routeLegs: [MixedModeRouteLeg]
     let onBuildingTap: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -481,6 +660,7 @@ struct QijiMapView: UIViewRepresentable {
         context.coordinator.attach(to: mapView)
         context.coordinator.update(buildings: buildings, onBuildingTap: onBuildingTap)
         context.coordinator.update(polygons: polygons)
+        context.coordinator.updateRoute(routeLegs, on: mapView)
         return mapView
     }
 
@@ -490,11 +670,14 @@ struct QijiMapView: UIViewRepresentable {
         context.coordinator.resetCameraIfNeeded(resetCameraID, center: center, is3D: is3D, on: mapView)
         context.coordinator.update(buildings: buildings, onBuildingTap: onBuildingTap)
         context.coordinator.update(polygons: polygons)
+        context.coordinator.updateRoute(routeLegs, on: mapView)
     }
 
     final class Coordinator {
         private var annotationManager: PointAnnotationManager?
         private var polygonManager: PolygonAnnotationManager?
+        private var routeLineManager: PolylineAnnotationManager?
+        private var lastRouteSignature = ""
         private var lastCameraCenter: CLLocationCoordinate2D?
         private var lastCameraMode3D = false
         private var lastResetCameraID = 0
@@ -541,9 +724,37 @@ struct QijiMapView: UIViewRepresentable {
             mapView.location.options.puckBearing = .heading
             mapView.location.options.puckBearingEnabled = true
             polygonManager = mapView.annotations.makePolygonAnnotationManager()
+            routeLineManager = mapView.annotations.makePolylineAnnotationManager()
             annotationManager = mapView.annotations.makePointAnnotationManager()
             annotationManager?.iconAllowOverlap = true
             annotationManager?.textAllowOverlap = true
+        }
+
+        func updateRoute(_ legs: [MixedModeRouteLeg], on mapView: MapView) {
+            guard let routeLineManager else { return }
+            let signature = legs.map { leg in
+                "\(leg.mode.rawValue):\(leg.coordinates.count):\(leg.coordinates.first?.latitude ?? 0):\(leg.coordinates.last?.longitude ?? 0)"
+            }.joined(separator: "|")
+            guard signature != lastRouteSignature else { return }
+            lastRouteSignature = signature
+            routeLineManager.annotations = legs.compactMap { leg in
+                guard leg.coordinates.count >= 2 else { return nil }
+                var line = PolylineAnnotation(lineCoordinates: leg.coordinates)
+                line.lineColor = StyleColor(leg.mode == .cycling ? UIColor.systemBlue : UIColor.systemGreen)
+                line.lineWidth = 6
+                line.lineOpacity = 0.92
+                return line
+            }
+            let coordinates = legs.flatMap { $0.coordinates }
+            guard coordinates.count >= 2,
+                  let camera = try? mapView.mapboxMap.camera(
+                    for: coordinates,
+                    camera: CameraOptions(zoom: 14),
+                    coordinatesPadding: UIEdgeInsets(top: 110, left: 45, bottom: 300, right: 45),
+                    maxZoom: 16,
+                    offset: nil
+                  ) else { return }
+            mapView.mapboxMap.setCamera(to: camera)
         }
 
         func update(polygons: [MapPolygonLabel]) {
