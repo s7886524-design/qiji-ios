@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import Combine
+import CoreFoundation
 
 final class LocalStore: ObservableObject {
     @Published private(set) var communities: [ResidentialCommunity] = []
@@ -161,41 +162,68 @@ final class LocalStore: ObservableObject {
 
 
     @discardableResult
-    func importGeoJSON(_ data: Data) throws -> (communities: Int, buildings: Int) {
+    func importGeoJSON(_ data: Data) throws -> (communities: Int, buildings: Int, updatedCommunities: Int, updatedBuildings: Int) {
         let root = try JSONSerialization.jsonObject(with: data)
         guard let collection = root as? [String: Any],
               (collection["type"] as? String) == "FeatureCollection",
-              let features = collection["features"] as? [[String: Any]] else {
+              let features = collection["features"] as? [[String: Any]],
+              !features.isEmpty else {
             throw GeoJSONImportError.invalidFile
         }
 
         var importedCommunities = 0
         var importedBuildings = 0
+        var updatedCommunities = 0
+        var updatedBuildings = 0
         var processedFeatures = 0
 
+        func value(_ keys: [String], in properties: [String: Any]) -> String {
+            for key in keys {
+                if let string = properties[key] as? String,
+                   !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    return string.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                if let number = properties[key] as? NSNumber,
+                   CFGetTypeID(number) != CFBooleanGetTypeID() {
+                    return number.stringValue
+                }
+            }
+            return ""
+        }
+
         for feature in features {
-            guard let properties = feature["properties"] as? [String: Any],
-                  let geometry = feature["geometry"] as? [String: Any],
+            guard let geometry = feature["geometry"] as? [String: Any],
                   let geometryType = geometry["type"] as? String,
                   let rawCoordinates = geometry["coordinates"] else { continue }
-
+            let properties = feature["properties"] as? [String: Any] ?? [:]
             let ring = Self.outerRing(from: rawCoordinates, geometryType: geometryType)
             guard ring.count >= 4 else { continue }
 
-            let kind = ((properties["kind"] as? String)
-                ?? (properties["feature_type"] as? String)
-                ?? (properties["type"] as? String)
-                ?? "").lowercased()
-            let name = (properties["name"] as? String)
-                ?? (properties["community_name"] as? String)
-                ?? ""
-            let normalizedKind = kind.replacingOccurrences(of: "_", with: "").replacingOccurrences(of: "-", with: "")
+            let kind = value(["kind", "feature_type", "type", "class"], in: properties)
+                .lowercased()
+                .replacingOccurrences(of: "_", with: "")
+                .replacingOccurrences(of: "-", with: "")
+                .replacingOccurrences(of: " ", with: "")
+            let name = value(["name", "community_name", "residential_name"], in: properties)
+            let communityName = value(
+                ["community", "community_name", "residential", "residential_name", "complex", "estate"],
+                in: properties
+            )
+            let number = value(
+                ["building_number", "building_no", "building", "building_name", "addr:housenumber", "ref"],
+                in: properties
+            )
+            let isCommunity = ["community", "residentialcommunity", "小区"].contains(kind)
+                || (kind.isEmpty && !name.isEmpty && communityName.isEmpty && number.isEmpty)
+            let isBuilding = ["building", "footprint", "buildingoutline", "楼栋", "建筑"].contains(kind)
+                || (!number.isEmpty && !communityName.isEmpty)
 
-            if ["community", "residentialcommunity", "小区"].contains(normalizedKind) {
-                guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            if isCommunity {
+                guard !name.isEmpty else { continue }
                 processedFeatures += 1
                 if let index = communities.firstIndex(where: { Self.normalized($0.name) == Self.normalized(name) }) {
                     communities[index].boundary = ring
+                    updatedCommunities += 1
                 } else {
                     communities.append(ResidentialCommunity(name: name, boundary: ring))
                     importedCommunities += 1
@@ -203,66 +231,62 @@ final class LocalStore: ObservableObject {
                 continue
             }
 
-            if ["building", "footprint", "楼栋", "建筑"].contains(normalizedKind) {
-                let communityName = (properties["community"] as? String)
-                    ?? (properties["community_name"] as? String)
-                    ?? name
-                let number = (properties["building_number"] as? String)
-                    ?? (properties["building_no"] as? String)
-                    ?? (properties["ref"] as? String)
-                    ?? (properties["name"] as? String)
-                    ?? ""
-                guard !communityName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-                processedFeatures += 1
+            guard isBuilding else { continue }
+            let resolvedCommunityName = !communityName.isEmpty ? communityName : name
+            guard !resolvedCommunityName.isEmpty else { continue }
+            processedFeatures += 1
 
-                let communityID: UUID
-                if let existing = communities.first(where: { Self.normalized($0.name) == Self.normalized(communityName) }) {
-                    communityID = existing.id
-                } else {
-                    let created = ResidentialCommunity(name: communityName)
-                    communities.append(created)
-                    communityID = created.id
-                    importedCommunities += 1
-                }
+            let communityID: UUID
+            if let existing = communities.first(where: { Self.normalized($0.name) == Self.normalized(resolvedCommunityName) }) {
+                communityID = existing.id
+            } else {
+                let created = ResidentialCommunity(name: resolvedCommunityName)
+                communities.append(created)
+                communityID = created.id
+                importedCommunities += 1
+            }
 
-                let points = ring.compactMap { pair -> CLLocationCoordinate2D? in
-                    guard pair.count >= 2 else { return nil }
-                    return CLLocationCoordinate2D(latitude: pair[1], longitude: pair[0])
+            let points = ring.compactMap { pair -> CLLocationCoordinate2D? in
+                guard pair.count >= 2 else { return nil }
+                return CLLocationCoordinate2D(latitude: pair[1], longitude: pair[0])
+            }
+            let center = Self.center(of: points)
+            let existingIndex: Int?
+            if number.isEmpty {
+                let first = ring[0]
+                existingIndex = buildings.firstIndex(where: { building in
+                    guard building.communityID == communityID,
+                          building.buildingNumber.isEmpty,
+                          let oldRing = building.boundary,
+                          let oldFirst = oldRing.first, oldFirst.count >= 2 else { return false }
+                    return abs(oldFirst[0] - first[0]) < 0.0000001 &&
+                        abs(oldFirst[1] - first[1]) < 0.0000001
+                })
+            } else {
+                existingIndex = buildings.firstIndex(where: {
+                    $0.communityID == communityID && Self.normalized($0.buildingNumber) == Self.normalized(number)
+                })
+            }
+
+            if let index = existingIndex {
+                buildings[index].boundary = ring
+                buildings[index].latitude = center.latitude
+                buildings[index].longitude = center.longitude
+                if !number.isEmpty { buildings[index].buildingNumber = number }
+                if buildings[index].buildingNumber.isEmpty {
+                    buildings[index].verification = .mapFootprintOnly
                 }
-                let center = Self.center(of: points)
-                let existingIndex: Int?
-                if number.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    let first = ring[0]
-                    existingIndex = buildings.firstIndex(where: { building in
-                        guard building.communityID == communityID,
-                              building.buildingNumber.isEmpty,
-                              let oldRing = building.boundary,
-                              let oldFirst = oldRing.first, oldFirst.count >= 2 else { return false }
-                        return abs(oldFirst[0] - first[0]) < 0.0000001 &&
-                            abs(oldFirst[1] - first[1]) < 0.0000001
-                    })
-                } else {
-                    existingIndex = buildings.firstIndex(where: {
-                        $0.communityID == communityID && Self.normalized($0.buildingNumber) == Self.normalized(number)
-                    })
-                }
-                if let index = existingIndex {
-                    buildings[index].boundary = ring
-                    buildings[index].latitude = center.latitude
-                    buildings[index].longitude = center.longitude
-                    if !number.isEmpty { buildings[index].buildingNumber = number }
-                    buildings[index].verification = buildings[index].buildingNumber.isEmpty ? .mapFootprintOnly : buildings[index].verification
-                } else {
-                    buildings.append(DeliveryBuilding(
-                        communityID: communityID,
-                        buildingNumber: number,
-                        latitude: center.latitude,
-                        longitude: center.longitude,
-                        verification: .mapFootprintOnly,
-                        boundary: ring
-                    ))
-                    importedBuildings += 1
-                }
+                updatedBuildings += 1
+            } else {
+                buildings.append(DeliveryBuilding(
+                    communityID: communityID,
+                    buildingNumber: number,
+                    latitude: center.latitude,
+                    longitude: center.longitude,
+                    verification: number.isEmpty ? .mapFootprintOnly : .needsReview,
+                    boundary: ring
+                ))
+                importedBuildings += 1
             }
         }
 
@@ -270,7 +294,7 @@ final class LocalStore: ObservableObject {
             throw GeoJSONImportError.noSupportedFeatures
         }
         save()
-        return (importedCommunities, importedBuildings)
+        return (importedCommunities, importedBuildings, updatedCommunities, updatedBuildings)
     }
 
     private static func outerRing(from raw: Any, geometryType: String) -> [[Double]] {
