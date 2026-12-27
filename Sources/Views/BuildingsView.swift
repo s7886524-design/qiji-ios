@@ -1,6 +1,18 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+
+private enum ImportFileError: LocalizedError {
+    case unreadable
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable:
+            return "系统没有返回文件内容。请将文件先保存到 iPhone「文件」App 的“我的 iPhone”目录，再重新导入。"
+        }
+    }
+}
+
 struct BuildingsView: View {
     @StateObject private var store = LocalStore()
     @StateObject private var locationService = LocationService()
@@ -143,21 +155,75 @@ struct BuildingsView: View {
             .padding(.bottom, 22)
         }
         .background(QijiDesign.canvas.ignoresSafeArea())
-        .fileImporter(isPresented: $showGeoJSONImporter, allowedContentTypes: [.json, UTType(filenameExtension: "geojson") ?? .json], allowsMultipleSelection: false) { result in
-            do {
-                let url = try result.get().first
-                guard let url else { return }
-                let hasAccess = url.startAccessingSecurityScopedResource()
-                defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
-                let data = try Data(contentsOf: url)
-                let counts = try store.importGeoJSON(data)
-                importMessage = "导入完成：新增小区或边界 \(counts.communities) 个，新增楼栋 \(counts.buildings) 栋。已存在的同名轮廓会更新。"
-            } catch { importMessage = error.localizedDescription }
-            importAlert = true
+        .fileImporter(
+            isPresented: $showGeoJSONImporter,
+            allowedContentTypes: [.json, UTType(filenameExtension: "geojson") ?? .json, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else {
+                    importMessage = "没有选中文件，请重新选择 GeoJSON 文件。"
+                    importAlert = true
+                    return
+                }
+
+                let hasSecurityScope = url.startAccessingSecurityScopedResource()
+                defer {
+                    if hasSecurityScope {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
+
+                do {
+                    var coordinatedData: Data?
+                    var coordinationError: NSError?
+                    let coordinator = NSFileCoordinator(filePresenter: nil)
+                    coordinator.coordinate(
+                        readingItemAt: url,
+                        options: .withoutChanges,
+                        error: &coordinationError
+                    ) { readableURL in
+                        coordinatedData = try? Data(contentsOf: readableURL)
+                    }
+
+                    if let coordinationError {
+                        throw coordinationError
+                    }
+                    guard let data = coordinatedData, !data.isEmpty else {
+                        throw ImportFileError.unreadable
+                    }
+
+                    let counts = try store.importGeoJSON(data)
+                    importMessage = """
+                    导入成功：\(url.lastPathComponent)
+
+                    本次新增：\(counts.communities) 个小区、\(counts.buildings) 栋楼栋
+                    更新已有：\(counts.updatedCommunities) 个小区、\(counts.updatedBuildings) 栋楼栋
+
+                    当前档案：\(store.communities.count) 个小区、\(store.buildings.count) 栋楼栋。
+                    """
+                } catch {
+                    importMessage = """
+                    导入失败：\(url.lastPathComponent)
+
+                    \(error.localizedDescription)
+
+                    请确认文件是 GeoJSON（WGS84 坐标），且包含小区名称、楼栋号及 Polygon / MultiPolygon 轮廓。
+                    """
+                }
+                importAlert = true
+
+            case .failure(let error):
+                importMessage = "读取所选文件失败：\(error.localizedDescription)"
+                importAlert = true
+            }
         }
-        .alert("GeoJSON 导入结果", isPresented: $importAlert) {
+        .alert("楼栋数据导入结果", isPresented: $importAlert) {
             Button("知道了", role: .cancel) {}
-        } message: { Text(importMessage) }
+        } message: {
+            Text(importMessage)
+        }
         .onChange(of: locationService.locationUpdateID) { _ in
             guard let latitude = locationService.latitude, let longitude = locationService.longitude else { return }
             if let buildingID = pendingEntranceBuildingID, let kind = pendingEntranceKind {
