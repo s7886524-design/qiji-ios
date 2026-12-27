@@ -161,6 +161,53 @@ final class MixedModeRoutingService {
         return MixedModeRoutePlan(stopPlan: stopPlan, legs: legs)
     }
 
+    /// Plans a searched destination using a nearby saved entrance as the bike-to-walk transfer point.
+    /// If no verified local entrance is close enough, chooses the faster practical mode for the whole trip.
+    func buildToDestination(
+        from start: CLLocationCoordinate2D,
+        destination: CLLocationCoordinate2D,
+        destinationTitle: String,
+        entrances: [BuildingEntrance]
+    ) async throws -> [MixedModeRouteLeg] {
+        let directDistance = CLLocation(latitude: start.latitude, longitude: start.longitude)
+            .distance(from: CLLocation(latitude: destination.latitude, longitude: destination.longitude))
+        guard directDistance > 8 else { return [] }
+
+        let nearbyEntrance = entrances
+            .map { entrance -> (BuildingEntrance, CLLocationDistance) in
+                let distance = entrance.coordinate.distance(from: CLLocation(latitude: destination.latitude, longitude: destination.longitude))
+                return (entrance, distance)
+            }
+            .filter { $0.1 <= 350 }
+            .min { $0.1 < $1.1 }?.0
+
+        if let entrance = nearbyEntrance {
+            var legs: [MixedModeRouteLeg] = []
+            if start.distance(from: entrance.coordinate) > 8,
+               let cycling = try await route(
+                    from: start, to: entrance.coordinate, mode: .cycling,
+                    fromTitle: "当前位置", toTitle: entrance.name
+               ) {
+                legs.append(cycling)
+            }
+            if entrance.coordinate.distance(from: destination) > 8,
+               let walking = try await route(
+                    from: entrance.coordinate, to: destination, mode: .walking,
+                    fromTitle: entrance.name, toTitle: destinationTitle
+               ) {
+                legs.append(walking)
+            }
+            if !legs.isEmpty { return legs }
+        }
+
+        let mode: MixedTravelMode = directDistance <= 600 ? .walking : .cycling
+        guard let leg = try await route(
+            from: start, to: destination, mode: mode,
+            fromTitle: "当前位置", toTitle: destinationTitle
+        ) else { return [] }
+        return [leg]
+    }
+
     private func route(
         from start: CLLocationCoordinate2D,
         to end: CLLocationCoordinate2D,
