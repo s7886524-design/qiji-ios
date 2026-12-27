@@ -213,9 +213,9 @@ final class LocalStore: ObservableObject {
                 ["building_number", "building_no", "building", "building_name", "addr:housenumber", "ref"],
                 in: properties
             )
-            let isCommunity = ["community", "residentialcommunity", "小区"].contains(kind)
-                || (kind.isEmpty && !name.isEmpty && communityName.isEmpty && number.isEmpty)
-            let isBuilding = ["building", "footprint", "buildingoutline", "楼栋", "建筑"].contains(kind)
+            let isCommunity = ["community", "residentialcommunity", "小区", "residential", "neighborhood"].contains(kind)
+                || (kind.isEmpty && !name.isEmpty && number.isEmpty)
+            let isBuilding = ["building", "footprint", "buildingoutline", "buildingpolygon", "楼栋", "建筑"].contains(kind)
                 || (!number.isEmpty && !communityName.isEmpty)
 
             if isCommunity {
