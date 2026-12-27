@@ -83,6 +83,30 @@ final class LocalStore: ObservableObject {
         persistOrders()
     }
 
+    @discardableResult
+    func updateOrder(_ updated: DeliveryOrder) -> Bool {
+        guard let index = orders.firstIndex(where: { $0.id == updated.id }) else { return false }
+        let newNumber = updated.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if !newNumber.isEmpty && orders.contains(where: {
+            $0.id != updated.id &&
+            $0.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == newNumber
+        }) {
+            return false
+        }
+        var value = updated
+        value.orderNumber = value.orderNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        value.address = value.address.trimmingCharacters(in: .whitespacesAndNewlines)
+        value.needsReview = false
+        orders[index] = value
+        persistOrders()
+        return true
+    }
+
+    func deleteOrder(id: UUID) {
+        orders.removeAll { $0.id == id }
+        persistOrders()
+    }
+
     private func loadOrders() {
         let url = fileURL.deletingLastPathComponent().appendingPathComponent("qiji-orders.json")
         guard let data = try? Data(contentsOf: url), let values = try? JSONDecoder().decode([DeliveryOrder].self, from: data) else { return }
