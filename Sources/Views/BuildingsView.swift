@@ -1,17 +1,6 @@
 import SwiftUI
 
 
-private enum ImportFileError: LocalizedError {
-    case unreadable
-
-    var errorDescription: String? {
-        switch self {
-        case .unreadable:
-            return "系统没有返回文件内容。请将文件先保存到 iPhone「文件」App 的“我的 iPhone”目录，再重新导入。"
-        }
-    }
-}
-
 struct BuildingsView: View {
     @StateObject private var store = LocalStore()
     @StateObject private var locationService = LocationService()
@@ -176,9 +165,6 @@ struct BuildingsView: View {
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(QijiDesign.secondaryInk)
                 }
                 Spacer()
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(QijiDesign.blue)
             }
             if items.isEmpty {
                 Text("还没有登记楼栋")
