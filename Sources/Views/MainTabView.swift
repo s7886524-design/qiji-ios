@@ -14,7 +14,8 @@ struct MainTabView: View {
                     case 0: MapHomeView()
                     case 1: OrdersView()
                     case 2: BuildingsView()
-                    default: RunView(recorder: runRecorder)
+                    case 3: RunView(recorder: runRecorder)
+                    default: SettingsView()
                     }
                 }
                 .id(selectedTab)
