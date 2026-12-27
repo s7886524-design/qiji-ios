@@ -38,7 +38,7 @@ struct BuildingsView: View {
                         Text("楼栋档案")
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(QijiDesign.ink)
-                                            }
+                    }
                     Spacer()
                     Button { showGeoJSONImporter = true } label: {
                         Image(systemName: "square.and.arrow.down")
@@ -80,15 +80,9 @@ struct BuildingsView: View {
                     .disabled(store.communities.isEmpty)
                 }
 
-                HStack {
-                    Text("我的配送区域")
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(QijiDesign.ink)
-                    Spacer()
-                    Text("\(store.communities.count) 个小区")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(QijiDesign.secondaryInk)
-                }
+                Text("小区与楼栋")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(QijiDesign.ink)
 
                 if store.communities.isEmpty {
                     VStack(spacing: 12) {
