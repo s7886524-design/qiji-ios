@@ -34,6 +34,7 @@ struct MapHomeView: View {
     @State private var selectedBuildingID: UUID?
     @State private var editBuildingNumber = ""
     @State private var searchText = ""
+    @FocusState private var isPlaceSearchFocused: Bool
     @State private var placeResults: [MapPlaceResult] = []
     @State private var isSearchingPlaces = false
     @State private var routeLegs: [MixedModeRouteLeg] = []
@@ -237,6 +238,11 @@ struct MapHomeView: View {
                 .ignoresSafeArea(edges: .bottom)
             }
         }
+        .onChange(of: isPlaceSearchFocused) { focused in
+            if focused {
+                withAnimation(QijiDesign.spring(0.38, 0.84)) { drawerExpanded = true }
+            }
+        }
         .onChange(of: locationService.latitude) { latitude in
             guard let latitude, let longitude = locationService.longitude else { return }
             let current = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -432,6 +438,7 @@ struct MapHomeView: View {
                 .foregroundStyle(QijiDesign.blue)
             TextField("搜索地点、小区、道路或楼栋", text: $searchText)
                 .font(.system(size: 13, weight: .medium))
+                .focused($isPlaceSearchFocused)
                 .foregroundStyle(QijiDesign.ink)
                 .submitLabel(.search)
                 .onSubmit { Task { await performPlaceSearch() } }
