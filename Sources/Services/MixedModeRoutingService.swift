@@ -183,7 +183,7 @@ final class MixedModeRoutingService {
 
         if let entrance = nearbyEntrance {
             var legs: [MixedModeRouteLeg] = []
-            if CLLocation(latitude: start.latitude, longitude: start.longitude).distance(from: entrance.coordinate) > 8,
+            if CLLocation(latitude: start.latitude, longitude: start.longitude).distance(from: CLLocation(latitude: entrance.latitude, longitude: entrance.longitude)) > 8,
                let cycling = try await route(
                     from: start, to: entrance.coordinate, mode: .cycling,
                     fromTitle: "当前位置", toTitle: entrance.name
