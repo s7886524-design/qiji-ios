@@ -132,10 +132,10 @@ struct OrdersView: View {
                                     } label: {
                                         Label("删除", systemImage: "trash")
                                             .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(QijiDesign.red)
+                                            .foregroundStyle(QijiDesign.coral)
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 8)
-                                            .background(QijiDesign.red.opacity(0.09), in: Capsule())
+                                            .background(QijiDesign.coral.opacity(0.09), in: Capsule())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -603,7 +603,7 @@ private struct OrderEditorSheet: View {
                 if let validationMessage {
                     Text(validationMessage)
                         .font(.system(size: 12))
-                        .foregroundStyle(QijiDesign.red)
+                        .foregroundStyle(QijiDesign.coral)
                 }
                 Spacer(minLength: 0)
             }
