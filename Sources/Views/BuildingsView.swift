@@ -107,35 +107,6 @@ struct BuildingsView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("数据导入")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(QijiDesign.ink)
-                    Button { showGeoJSONImporter = true } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "map")
-                                .font(.system(size: 18))
-                                .foregroundStyle(QijiDesign.blue)
-                                .frame(width: 40, height: 40)
-                                .background(QijiDesign.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("导入小区 / 楼栋轮廓")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(QijiDesign.ink)
-                                Text("GeoJSON · WGS84 坐标")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(QijiDesign.secondaryInk)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(QijiDesign.secondaryInk)
-                        }
-                        .padding(13)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                    }
-                    .buttonStyle(QijiPressStyle())
-                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)
