@@ -38,22 +38,6 @@ struct RunView: View {
                         primaryMetric(value: formatDistance(recorder.distanceMeters), title: "累计里程", symbol: "point.topleft.down.curvedto.point.bottomright.up")
                         primaryMetric(value: formatDuration(recorder.elapsedSeconds), title: "记录时长", symbol: "clock")
                     }
-                    HStack(spacing: 9) {
-                        Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .foregroundStyle(QijiDesign.blue)
-                        Text("已记录轨迹点")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(QijiDesign.secondaryInk)
-                        Spacer()
-                        Text("\(recorder.points.count)")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(QijiDesign.ink)
-                            .contentTransition(.numericText())
-                    }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 11)
-                    .background(QijiDesign.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .padding(15)
                 .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
@@ -88,14 +72,6 @@ struct RunView: View {
 
                 historyCard
 
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "lock.shield")
-                        .foregroundStyle(QijiDesign.secondaryInk)
-                    Text("跑单轨迹仅保存在本机，不会自动上传。请在 iPhone 设置中允许骑迹使用“始终”定位，才能在后台持续记录。")
-                        .font(.system(size: 10))
-                        .foregroundStyle(QijiDesign.secondaryInk)
-                }
-                .padding(.horizontal, 3)
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)
@@ -131,12 +107,9 @@ struct RunView: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                                        Text(recorder.isRecording ? "正在记录本次跑单" : "准备开始跑单")
+                                        Text(recorder.isRecording ? "正在跑单" : "准备开始")
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(.white)
-                    Text(recorder.isRecording ? "轨迹正在本机持续保存" : "开始后自动记录配送轨迹")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.68))
                 }
                 Spacer()
                 ZStack {
