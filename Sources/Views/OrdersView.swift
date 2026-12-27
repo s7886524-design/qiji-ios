@@ -17,20 +17,13 @@ struct OrdersView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("ORDERS / ROUTING")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .tracking(1.5)
-                            .foregroundStyle(QijiDesign.blue)
                         Text("配送订单")
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(QijiDesign.ink)
-                        Text("从一张截图，到楼栋级配送路线")
-                            .font(.system(size: 13))
-                            .foregroundStyle(QijiDesign.secondaryInk)
-                    }
+                                            }
                     Spacer()
                     Text("\(store.orders.count) 已保存")
                         .font(.system(size: 11, weight: .semibold))
@@ -65,10 +58,7 @@ struct OrdersView: View {
                             Text("楼栋停靠点")
                                 .font(.system(size: 19, weight: .bold))
                                 .foregroundStyle(QijiDesign.ink)
-                            Text("按小区和楼栋归并，不混合不同小区的同号楼")
-                                .font(.system(size: 11))
-                                .foregroundStyle(QijiDesign.secondaryInk)
-                        }
+                                                    }
                         Spacer()
                         Text("\(buildingGroups.count) 处")
                             .font(.system(size: 12, weight: .semibold))
@@ -146,8 +136,8 @@ struct OrdersView: View {
                     }
                 }
             }
-            .padding(.horizontal, 17)
-            .padding(.top, 20)
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
             .padding(.bottom, 22)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -356,10 +346,7 @@ struct OrdersView: View {
                     Text("混合路线规划")
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(QijiDesign.ink)
-                    Text("楼栋之间骑行 · 小区内部步行")
-                        .font(.system(size: 11))
-                        .foregroundStyle(QijiDesign.secondaryInk)
-                }
+                                    }
                 Spacer()
                 Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
                     .font(.system(size: 19))
