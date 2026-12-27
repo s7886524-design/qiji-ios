@@ -23,7 +23,7 @@ struct OrdersView: View {
                         Text("配送订单")
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(QijiDesign.ink)
-                                            }
+                    }
                     Spacer()
                     Text("\(store.orders.count) 已保存")
                         .font(.system(size: 11, weight: .semibold))
@@ -58,7 +58,7 @@ struct OrdersView: View {
                             Text("楼栋停靠点")
                                 .font(.system(size: 19, weight: .bold))
                                 .foregroundStyle(QijiDesign.ink)
-                                                    }
+                        }
                         Spacer()
                         Text("\(buildingGroups.count) 处")
                             .font(.system(size: 12, weight: .semibold))
